@@ -1,0 +1,19 @@
+# data and regenerated intermediates (not distributed; see README "Data")
+data/
+output/
+*.dta
+
+# fresh run logs land in code/; the curated records live in logs/
+code/*.log
+
+# Stata temp/swap files
+*.stswp
+~*
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db
