@@ -1,0 +1,141 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  eh
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/11_early_hit.log
+  log type:  text
+ opened on:  21 Sep 2026, 09:01:31
+
+. use data/clean/states_monthly.dta, clear
+
+. unab states : AL - WY
+
+. tsset mdate
+
+Time variable: mdate, 1979m4 to 2026m6
+        Delta: 1 month
+
+. local calm_start = tm(2012m1)
+
+. local calm_end   = tm(2019m12)
+
+. local scan_start = tm(2007m6)
+
+. local scan_end   = tm(2008m12)
+
+. capture postutil clear
+
+. postfile eh str2 state double sdcalm int entry using data/clean/early_hit.dta, replace
+(file data/clean/early_hit.dta not found)
+
+. foreach s of local states {
+  2.     quietly summarize g_`s' if inrange(mdate, `calm_start', `calm_end')
+  3.     local sd = r(sd)
+  4.     quietly gen byte low_ = (g_`s' < -1 * `sd')
+  5.     quietly gen byte hit_ = low_ & L.low_
+  6.     quietly summarize mdate if inrange(mdate, `scan_start', `scan_end') & hit_
+  7.     local e = cond(r(N) == 0, ., r(min) - 1)
+  8.     post eh ("`s'") (`sd') (`e')
+  9.     drop low_ hit_
+ 10. }
+
+. postclose eh
+
+. use data/clean/early_hit.dta, clear
+
+. format entry %tm
+
+. sort entry state
+
+. gen rank = _n if !missing(entry)
+(3 missing values generated)
+
+. list rank state entry sdcalm, noobs sep(5)
+
+  +------------------------------------+
+  | rank   state     entry      sdcalm |
+  |------------------------------------|
+  |    1      MI    2007m6    .2012376 |
+  |    2      RI    2007m6   .20625269 |
+  |    3      NV   2007m12    .2278124 |
+  |    4      AL    2008m3   .22585743 |
+  |    5      FL    2008m3   .08033903 |
+  |------------------------------------|
+  |    6      IN    2008m3   .16975956 |
+  |    7      TN    2008m3   .12563165 |
+  |    8      AZ    2008m4   .08716396 |
+  |    9      ID    2008m4   .23049285 |
+  |   10      KY    2008m4   .13007196 |
+  |------------------------------------|
+  |   11      CA    2008m5   .09054264 |
+  |   12      CT    2008m5   .12260895 |
+  |   13      DE    2008m5   .12531928 |
+  |   14      IL    2008m5   .14742503 |
+  |   15      MA    2008m5   .15621033 |
+  |------------------------------------|
+  |   16      MD    2008m5   .08627011 |
+  |   17      MT    2008m5    .1149658 |
+  |   18      OH    2008m5   .12699805 |
+  |   19      OR    2008m5    .1250414 |
+  |   20      SD    2008m5   .20796132 |
+  |------------------------------------|
+  |   21      HI    2008m6   .27304677 |
+  |   22      ME    2008m6   .13818101 |
+  |   23      MN    2008m6   .12185455 |
+  |   24      MO    2008m6   .14378686 |
+  |   25      MS    2008m6   .08930784 |
+  |------------------------------------|
+  |   26      NJ    2008m6   .12463711 |
+  |   27      SC    2008m6   .16259077 |
+  |   28      WI    2008m6   .11868142 |
+  |   29      NY    2008m7   .12533857 |
+  |   30      WV    2008m7   .41760503 |
+  |------------------------------------|
+  |   31      VA    2008m8   .09817226 |
+  |   32      GA    2008m9   .06629134 |
+  |   33      KS    2008m9   .10311559 |
+  |   34      NM    2008m9   .12957196 |
+  |   35      PA    2008m9   .12126927 |
+  |------------------------------------|
+  |   36      VT    2008m9   .11410836 |
+  |   37      AR   2008m10   .06069215 |
+  |   38      CO   2008m10   .10894367 |
+  |   39      IA   2008m10   .10568235 |
+  |   40      NC   2008m10   .10271734 |
+  |------------------------------------|
+  |   41      NH   2008m10   .12762171 |
+  |   42      OK   2008m10   .13576468 |
+  |   43      UT   2008m10   .10540968 |
+  |   44      WA   2008m10   .18708246 |
+  |   45      WY   2008m10   .25778239 |
+  |------------------------------------|
+  |   46      ND   2008m11   .19556972 |
+  |   47      NE   2008m11   .09328288 |
+  |    .      AK         .   .09362456 |
+  |    .      LA         .    .1416017 |
+  |    .      TX         .   .09877703 |
+  +------------------------------------+
+
+. count if missing(entry)
+  3
+
+. display "seed s=3: " state[1] " " state[2] " " state[3]
+seed s=3: MI RI NV
+
+. display "seed s=5: " state[1] " " state[2] " " state[3] " " state[4] " " state[5]
+seed s=5: MI RI NV AL FL
+
+. display "seed s=10: " state[1] " " state[2] " " state[3] " " state[4] " " state[5] " " state[6] " " state[7] " " state[8] " " state[9] " " state[10]
+seed s=10: MI RI NV AL FL IN TN AZ ID KY
+
+. save data/clean/early_hit.dta, replace
+file data/clean/early_hit.dta saved
+
+. export delimited using output/11_early_hit.csv, replace
+(file output/11_early_hit.csv not found)
+file output/11_early_hit.csv saved
+
+. log close eh
+      name:  eh
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/11_early_hit.log
+  log type:  text
+ closed on:  21 Sep 2026, 09:01:31
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

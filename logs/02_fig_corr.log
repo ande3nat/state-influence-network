@@ -1,0 +1,83 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/02_fig_corr.log
+  log type:  text
+ opened on:   1 Oct 2026, 13:07:19
+
+. 
+. use "data/clean/pairwise_corrs.dta", clear
+
+. describe
+
+Contains data from data/clean/pairwise_corrs.dta
+ Observations:         1,225                  
+    Variables:             3                  1 Sep 2026 19:34
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Variable      Storage   Display    Value
+    name         type    format    label      Variable label
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+state1          str2    %9s                   
+state2          str2    %9s                   
+corr_val        float   %9.0g                 
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Sorted by: 
+
+. summarize
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+      state1 |          0
+      state2 |          0
+    corr_val |      1,225    .8507823    .1471928   .0819247   .9875443
+
+. 
+. histogram corr, width(0.05) start(-1) fraction ///
+>     xlabel(-1(0.5)1) xtitle("pairwise correlation") ///
+>     title("Full sample") name(h1, replace)
+(bin=40, start=-1, width=.05)
+
+. 
+. use "data/clean/pairwise_corrs_ex2020.dta", clear
+
+. describe
+
+Contains data from data/clean/pairwise_corrs_ex2020.dta
+ Observations:         1,225                  
+    Variables:             3                  1 Sep 2026 19:34
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Variable      Storage   Display    Value
+    name         type    format    label      Variable label
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+state1          str2    %9s                   
+state2          str2    %9s                   
+corr_val        float   %9.0g                 
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Sorted by: 
+
+. summarize
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+      state1 |          0
+      state2 |          0
+    corr_val |      1,225    .6115223    .1696614   .0228822   .9011335
+
+. 
+. histogram corr, width(0.05) start(-1) fraction ///
+>     xlabel(-1(0.5)1) xtitle("pairwise correlation") ///
+>     title("Excluding 2020m3-2020m5") name(h2, replace)
+(bin=39, start=-1, width=.05)
+
+. 
+. graph combine h1 h2, ycommon cols(2)
+
+. graph export "output/fig_corr_hist.pdf", replace
+file output/fig_corr_hist.pdf saved as PDF format
+
+. 
+. log close
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/02_fig_corr.log
+  log type:  text
+ closed on:   1 Oct 2026, 13:07:27
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

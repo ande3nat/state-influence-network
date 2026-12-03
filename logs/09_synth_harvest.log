@@ -1,0 +1,259 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  sh
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/09_synth_harvest.log
+  log type:  text
+ opened on:  19 Sep 2026, 08:42:02
+
+. 
+. local RZERO = 51
+
+. local RPL   = 5
+
+. 
+. * ---------- gates, recomputed from the panel files ----------
+. capture postutil clear
+
+. postfile gates str7 arm int R double meanr2 double vus byte pass using data/synth/synth_gates.dta, replace
+
+. foreach arm in zero planted {
+  2.     local RMAX = cond("`arm'" == "zero", `RZERO', `RPL')
+  3.     forvalues R = 1/`RMAX' {
+  4.         capture confirm file data/synth/panel_`arm'_`R'.dta
+  5.         if _rc continue
+  6.         quietly use data/synth/panel_`arm'_`R'.dta, clear
+  7.         unab states : AL - WY
+  8.         quietly gen byte fp = inrange(mdate, tm(2020m3), tm(2021m1))
+  9.         local sumr2 = 0
+ 10.         foreach s of local states {
+ 11.             quietly regress g_`s' g_US if !fp
+ 12.             local sumr2 = `sumr2' + e(r2)
+ 13.         }
+ 14.         quietly summarize g_US if !fp & !missing(g_US)
+ 15.         local vus = r(Var)
+ 16.         local mr2 = `sumr2' / 50
+ 17.         local pass = inrange(`mr2', 0.381, 0.481) & inrange(`vus', 0.0233, 0.0388)
+ 18.         if "`arm'" == "planted" local pass = 1
+ 19.         post gates ("`arm'") (`R') (`mr2') (`vus') (`pass')
+ 20.     }
+ 21. }
+
+. postclose gates
+
+. use data/synth/synth_gates.dta, clear
+
+. display _newline "=== gates (planted arm exempt; its values reported) ==="
+
+=== gates (planted arm exempt; its values reported) ===
+
+. tabulate arm pass
+
+           |         pass
+       arm |         0          1 |     Total
+-----------+----------------------+----------
+   planted |         0          5 |         5 
+      zero |         1         50 |        51 
+-----------+----------------------+----------
+     Total |         1         55 |        56 
+
+. list if !pass | arm == "planted", noobs
+
+  +--------------------------------------------+
+  |     arm   R      meanr2         vus   pass |
+  |--------------------------------------------|
+  |    zero   7     .488108    .0411889      0 |
+  | planted   1   .60561645   .27241957      1 |
+  | planted   2   .55413629   .23813072      1 |
+  | planted   3   .56228355   .19119175      1 |
+  | planted   4   .56936661   .21325492      1 |
+  |--------------------------------------------|
+  | planted   5    .5929181   .21868378      1 |
+  +--------------------------------------------+
+
+. 
+. * ---------- per-panel, per-camera statistics ----------
+. capture program drop stats3
+
+. program define stats3
+  1.     bysort camera wid (pval): gen long i = _n
+  2.     bysort camera wid: gen long m = _N
+  3.     gen byte ok = (pval <= 0.05 * i / m)
+  4.     gen long ibh = cond(ok, i, 0)
+  5.     gen byte n05 = (pval < 0.05)
+  6.     gen byte n01 = (pval < 0.01)
+  7.     collapse (p50) f50 = fstat (p90) f90 = fstat (p99) f99 = fstat (sum) n05 n01 (max) nbh = ibh, by(camera wid)
+  8. end
+
+. 
+. capture postutil clear
+
+. postfile res str7 arm int R str5 camera double r50 double r90 double r99 double rn05 long n05_66 long n05_246 long nbh_66 long nbh_246 long n01_66 long n01_246 using data/synth/synth_results.dta, replace
+
+. foreach arm in zero planted {
+  2.     local RMAX = cond("`arm'" == "zero", `RZERO', `RPL')
+  3.     forvalues R = 1/`RMAX' {
+  4.         capture confirm file data/synth/sedges_`arm'_`R'.dta
+  5.         if _rc continue
+  6.         quietly use data/synth/sedges_`arm'_`R'.dta, clear
+  7.         quietly stats3
+  8.         foreach cam in cl resid {
+  9.             foreach v in f50 f90 f99 n05 n01 nbh {
+ 10.                 quietly summarize `v' if camera == "`cam'" & wid == 66
+ 11.                 local `v'66 = r(mean)
+ 12.                 quietly summarize `v' if camera == "`cam'" & wid == 246
+ 13.                 local `v'246 = r(mean)
+ 14.             }
+ 15.             post res ("`arm'") (`R') ("`cam'") (`f50246'/`f5066') (`f90246'/`f9066') (`f99246'/`f9966') (`n05246'/`n0566') (`n0566') (`n05246') (`nbh66') (`nbh246') (`n0166') (`n01246')
+ 16.         }
+ 17.     }
+ 18. }
+
+. postclose res
+
+. 
+. * ---------- bands across passing zero-link panels, real values beside ----------
+. use data/synth/synth_results.dta, clear
+
+. merge m:1 arm R using data/synth/synth_gates.dta, nogenerate keepusing(pass)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               112  
+    -----------------------------------------
+
+. keep if pass
+(2 observations deleted)
+
+. display _newline "=== zero-link panels: era ratios 246/66; 5th / 50th / 95th percentiles across panels ==="
+
+=== zero-link panels: era ratios 246/66; 5th / 50th / 95th percentiles across panels ===
+
+. display "real classical (Stage 5): p50 2.02  p90 1.75  p99 1.60 ; naive-count ratio 1088/409 = 2.66"
+real classical (Stage 5): p50 2.02  p90 1.75  p99 1.60 ; naive-count ratio 1088/409 = 2.66
+
+. display "real resid     (Stage 5): p50 1.22  p90 1.21  p99 1.15 ; naive-count ratio  397/243 = 1.63"
+real resid     (Stage 5): p50 1.22  p90 1.21  p99 1.15 ; naive-count ratio  397/243 = 1.63
+
+. foreach cam in cl resid {
+  2.     display _newline "--- camera `cam' ---"
+  3.     foreach v in r50 r90 r99 rn05 {
+  4.         quietly summarize `v' if arm == "zero" & camera == "`cam'", detail
+  5.         display "  `v' : " %6.3f r(p5) "  " %6.3f r(p50) "  " %6.3f r(p95) "   (n = " r(N) ")"
+  6.     }
+  7.     display "  counts, median across panels (5th, 95th):"
+  8.     foreach v in n05_66 n05_246 nbh_66 nbh_246 n01_66 n01_246 {
+  9.         quietly summarize `v' if arm == "zero" & camera == "`cam'", detail
+ 10.         display "    `v' : " %7.1f r(p50) "  (" %7.1f r(p5) ", " %7.1f r(p95) ")"
+ 11.     }
+ 12. }
+
+--- camera cl ---
+  r50 :  0.907   1.002   1.099   (n = 50)
+  r90 :  0.916   1.004   1.126   (n = 50)
+  r99 :  0.845   0.999   1.131   (n = 50)
+  rn05 :  0.763   1.003   1.426   (n = 50)
+  counts, median across panels (5th, 95th):
+    n05_66 :   122.5  (   94.0,   165.0)
+    n05_246 :   124.5  (   95.0,   167.0)
+    nbh_66 :     0.0  (    0.0,     1.0)
+    nbh_246 :     0.0  (    0.0,     0.0)
+    n01_66 :    26.5  (   15.0,    37.0)
+    n01_246 :    25.5  (   15.0,    44.0)
+
+--- camera resid ---
+  r50 :  0.951   1.004   1.062   (n = 50)
+  r90 :  0.935   0.999   1.064   (n = 50)
+  r99 :  0.894   0.993   1.080   (n = 50)
+  rn05 :  0.781   0.997   1.209   (n = 50)
+  counts, median across panels (5th, 95th):
+    n05_66 :   133.0  (  118.0,   152.0)
+    n05_246 :   131.0  (  113.0,   151.0)
+    nbh_66 :     0.0  (    0.0,     1.0)
+    nbh_246 :     0.0  (    0.0,     1.0)
+    n01_66 :    28.0  (   20.0,    36.0)
+    n01_246 :    26.5  (   19.0,    35.0)
+
+. display _newline "real counts, naive / BH / backbone:  classical 66: 409 / 37 / 151 ; 246: 1088 / 716 / 611"
+
+real counts, naive / BH / backbone:  classical 66: 409 / 37 / 151 ; 246: 1088 / 716 / 611
+
+. display "                                     resid     66: 243 /  4 /  80 ; 246:  397 /  12 / 137"
+                                     resid     66: 243 /  4 /  80 ; 246:  397 /  12 / 137
+
+. 
+. * ---------- planted panels: recovery of the 100 planted pairs ----------
+. capture postutil clear
+
+. postfile pl int R str5 camera int wid double share_nbh double share_n05 long false_nbh using data/synth/synth_planted.dta, replace
+
+. forvalues R = 1/`RPL' {
+  2.     quietly use data/synth/sedges_planted_`R'.dta, clear
+  3.     quietly bysort camera wid (pval): gen long i = _n
+  4.     quietly bysort camera wid: gen long m = _N
+  5.     quietly gen byte ok = (pval <= 0.05 * i / m)
+  6.     quietly gen long ibh = cond(ok, i, 0)
+  7.     quietly bysort camera wid: egen long kbh = max(ibh)
+  8.     quietly gen byte cert = (i <= kbh)
+  9.     quietly gen byte n05 = (pval < 0.05)
+ 10.     quietly merge m:1 src dst using data/synth/planted_`R'.dta, keep(master match)
+ 11.     quietly gen byte planted = (_merge == 3)
+ 12.     foreach cam in cl resid {
+ 13.         foreach w in 66 246 {
+ 14.             quietly summarize cert if camera == "`cam'" & wid == `w' & planted
+ 15.             local sc = r(mean)
+ 16.             quietly summarize n05 if camera == "`cam'" & wid == `w' & planted
+ 17.             local sn = r(mean)
+ 18.             quietly count if camera == "`cam'" & wid == `w' & !planted & cert
+ 19.             post pl (`R') ("`cam'") (`w') (`sc') (`sn') (r(N))
+ 20.         }
+ 21.     }
+ 22. }
+
+. postclose pl
+
+. use data/synth/synth_planted.dta, clear
+
+. display _newline "=== planted panels: share of the 100 planted pairs certified (BH) / naive; false certified among the 2,350 others ==="
+
+=== planted panels: share of the 100 planted pairs certified (BH) / naive; false certified among the 2,350 others ===
+
+. list, noobs sep(4)
+
+  +---------------------------------------------------+
+  | R   camera   wid   share_~h   share~05   false_~h |
+  |---------------------------------------------------|
+  | 1       cl    66        .49        .63        278 |
+  | 1       cl   246        .58         .7        387 |
+  | 1    resid    66        .35        .55          5 |
+  | 1    resid   246        .36        .65          4 |
+  |---------------------------------------------------|
+  | 2       cl    66        .41        .58        297 |
+  | 2       cl   246        .47        .58        437 |
+  | 2    resid    66        .31        .51          5 |
+  | 2    resid   246        .32        .61          4 |
+  |---------------------------------------------------|
+  | 3       cl    66        .51        .57        421 |
+  | 3       cl   246        .52        .63        359 |
+  | 3    resid    66        .34        .57          2 |
+  | 3    resid   246        .38        .59          7 |
+  |---------------------------------------------------|
+  | 4       cl    66        .53        .69        302 |
+  | 4       cl   246        .53        .64        265 |
+  | 4    resid    66        .43        .68          4 |
+  | 4    resid   246        .37        .64          4 |
+  |---------------------------------------------------|
+  | 5       cl    66        .41        .56        140 |
+  | 5       cl   246        .51        .62        383 |
+  | 5    resid    66        .36        .62          4 |
+  | 5    resid   246        .38        .61          5 |
+  +---------------------------------------------------+
+
+. display "power gate: share_nbh >= 0.80 in wid 66, camera cl"
+power gate: share_nbh >= 0.80 in wid 66, camera cl
+
+. log close sh
+      name:  sh
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/09_synth_harvest.log
+  log type:  text
+ closed on:  19 Sep 2026, 08:42:18
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

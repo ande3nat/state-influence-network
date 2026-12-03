@@ -1,0 +1,50 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/06b_tab_eraratio.log
+  log type:  text
+ opened on:  11 Oct 2026, 08:41:37
+
+. 
+. foreach spec in "" "_resid" {
+  2.     use "data/clean/sweep_edges`spec'.dta", clear
+  3.     keep if inlist(wid, 66, 246)
+  4.     collapse (p50) f50 = fstat (p90) f90 = fstat (p99) f99 = fstat, by(wid)
+  5.     sort wid
+  6.     display as text _newline "=== sweep_edges`spec' ==="
+  7.     list wid f50 f90 f99, noobs
+  8.     display "ratios 246/66:  p50 = " %5.2f f50[2]/f50[1] ///
+>         "   p90 = " %5.2f f90[2]/f90[1] "   p99 = " %5.2f f99[2]/f99[1]
+  9. }
+(1,082,900 observations deleted)
+
+=== sweep_edges ===
+
+  +--------------------------------------+
+  | wid        f50        f90        f99 |
+  |--------------------------------------|
+  |  66   1.168826    3.31895   6.908769 |
+  | 246   2.359627   5.828161   11.02619 |
+  +--------------------------------------+
+ratios 246/66:  p50 =  2.02   p90 =  1.76   p99 =  1.60
+(1,082,900 observations deleted)
+
+=== sweep_edges_resid ===
+
+  +--------------------------------------+
+  | wid        f50        f90        f99 |
+  |--------------------------------------|
+  |  66   .9237599   2.679102   5.184095 |
+  | 246    1.12433   3.241596   5.962206 |
+  +--------------------------------------+
+ratios 246/66:  p50 =  1.22   p90 =  1.21   p99 =  1.15
+
+. 
+. * GATE: the classical ratios must reproduce {2.02, 1.75, 1.60} and the residual
+. * ratios {1.22, 1.21, 1.15}; the printed order tells us which percentile each
+. * banked number belongs to, which fixes the table's column labels.
+. log close
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/06b_tab_eraratio.log
+  log type:  text
+ closed on:  11 Oct 2026, 08:41:38
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,120 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  rt
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_rethreshold.log
+  log type:  text
+ opened on:  19 Sep 2026, 13:30:16
+
+. 
+. use wid pval using data/clean/sweep_edges.dta, clear
+
+. bysort wid (pval): gen long i = _n
+
+. bysort wid: gen long m = _N
+
+. * BY: BH threshold divided by the harmonic number H_m = sum_{j=1}^m 1/j
+. local m = 2450
+
+. local H = 0
+
+. forvalues j = 1/`m' {
+  2.     local H = `H' + 1/`j'
+  3. }
+
+. display "H_m for m = `m': " %8.4f `H'
+H_m for m = 2450:   8.3813
+
+. * Storey pi0 with lambda = 0.5: share of p-values above 0.5, divided by 0.5, capped at 1
+. gen byte above = (pval > 0.5)
+
+. bysort wid: egen double pi0 = mean(above)
+
+. replace pi0 = min(pi0 / 0.5, 1)
+(1,087,800 real changes made)
+
+. gen byte n05    = (pval < 0.05)
+
+. gen byte ok05   = (pval <= 0.05 * i / m)
+
+. gen byte ok10   = (pval <= 0.10 * i / m)
+
+. gen byte okby   = (pval <= 0.05 * i / (m * `H'))
+
+. gen byte okst   = (pval <= 0.05 * i / (m * pi0))
+
+. gen long ibh05 = cond(ok05, i, 0)
+
+. gen long ibh10 = cond(ok10, i, 0)
+
+. gen long iby05 = cond(okby, i, 0)
+
+. gen long ist05 = cond(okst, i, 0)
+
+. collapse (sum) n05 (max) nbh05 = ibh05 nbh10 = ibh10 nby05 = iby05 nst05 = ist05 (mean) pi0, by(wid)
+
+. label var n05   "naive p<0.05"
+
+. label var nbh05 "BH q=0.05 (locked)"
+
+. label var nbh10 "BH q=0.10"
+
+. label var nby05 "BY q=0.05"
+
+. label var pi0   "Storey pi0, lambda=0.5"
+
+. label var nst05 "Storey-adjusted BH q=0.05"
+
+. save data/clean/grid_rethreshold.dta, replace
+(file data/clean/grid_rethreshold.dta not found)
+file data/clean/grid_rethreshold.dta saved
+
+. 
+. display _newline "=== anchors (locked: wid 66 = 409/37, wid 246 = 1088/716, wid 390 = 396/27) ==="
+
+=== anchors (locked: wid 66 = 409/37, wid 246 = 1088/716, wid 390 = 396/27) ===
+
+. list wid n05 nbh05 nbh10 nby05 pi0 nst05 if inlist(wid, 66, 141, 246, 364, 390, 402), noobs sep(0)
+
+  +--------------------------------------------------------+
+  | wid    n05   nbh05   nbh10   nby05         pi0   nst05 |
+  |--------------------------------------------------------|
+  |  66    409      37      88       1   .71183673      44 |
+  | 141    288       0      10       0    .7355102       0 |
+  | 246   1088     716    1023     188    .3077551    1265 |
+  | 364    481      34      92       3   .57387755      83 |
+  | 390    396      27      75       4   .67346939      39 |
+  | 402    437      34     110       8   .63428571      51 |
+  +--------------------------------------------------------+
+
+. display _newline "=== across all 444 windows: median and 5th/95th ==="
+
+=== across all 444 windows: median and 5th/95th ===
+
+. foreach v in n05 nbh05 nbh10 nby05 nst05 pi0 {
+  2.     quietly summarize `v', detail
+  3.     display "  `v' : " %8.2f r(p50) "  (" %8.2f r(p5) ", " %8.2f r(p95) ")"
+  4. }
+  n05 :   435.00  (  327.00,  1155.00)
+  nbh05 :    47.00  (    0.00,   786.00)
+  nbh10 :    94.50  (    9.00,  1123.00)
+  nby05 :     6.00  (    0.00,   254.00)
+  nst05 :    70.00  (    1.00,  1582.00)
+  pi0 :     0.62  (    0.23,     0.71)
+
+. display _newline "=== 2010s window (wid 372, ends 2019m12): pi0 against the Stage-3 estimate 0.6-0.7 ==="
+
+=== 2010s window (wid 372, ends 2019m12): pi0 against the Stage-3 estimate 0.6-0.7 ===
+
+. list wid n05 nbh05 nst05 pi0 if wid == 372, noobs
+
+  +---------------------------------------+
+  | wid   n05   nbh05   nst05         pi0 |
+  |---------------------------------------|
+  | 372   343       4      15   .67183673 |
+  +---------------------------------------+
+
+. log close rt
+      name:  rt
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_rethreshold.log
+  log type:  text
+ closed on:  19 Sep 2026, 13:30:16
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

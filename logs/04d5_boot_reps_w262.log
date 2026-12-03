@@ -1,0 +1,165 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  bootlog3
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04d5_boot_reps_w262.log
+  log type:  text
+ opened on:  16 Sep 2026, 23:40:34
+
+. use "data/clean/states_monthly.dta", clear
+
+. unab states : AL - WY
+
+. tsset mdate
+
+Time variable: mdate, 1979m4 to 2026m6
+        Delta: 1 month
+
+. local fp_start = tm(2020m3)
+
+. local fp_end   = tm(2021m1)
+
+. local j = 0
+
+. local fpdum
+
+. forvalues t = `fp_start'/`fp_end' {
+  2.     local ++j
+  3.     quietly gen dfp`j' = (mdate == `t')
+  4.     local fpdum `fpdum' dfp`j'
+  5. }
+
+. local BLOCK = 6
+
+. timer clear 1
+
+. timer on 1
+
+. gen double yfake = .
+(567 missing values generated)
+
+. gen double fit = .
+(567 missing values generated)
+
+. gen double res = .
+(567 missing values generated)
+
+. gen int blk = .
+(567 missing values generated)
+
+. set seed `=20260914 + `WID''
+
+. local ws = tm(1979m8) + `WID' - 1
+
+. local we = `ws' + 119
+
+. quietly replace blk = floor((mdate - `ws') / `BLOCK') if inrange(mdate, `ws', `we')
+
+. * --- sign patterns: one per replication, shared across pairs ---
+. forvalues b = 1/`B' {
+  2.     quietly gen byte sgn`b' = .
+  3.     forvalues k = 0/19 {
+  4.         local s = cond(runiform() < 0.5, -1, 1)
+  5.         quietly replace sgn`b' = `s' if blk == `k'
+  6.     }
+  7. }
+
+. * --- output: one row per pair per replicate ---
+. capture postutil clear
+
+. postfile reps int wid str2 src str2 dst int rep float fobs float fboot using "data/clean/boot_reps_w`WID'.dta", replace
+(file data/clean/boot_reps_w262.dta not found)
+
+. foreach s1 of local states {
+  2.     foreach s2 of local states {
+  3.         if "`s1'" != "`s2'" {
+  4.             quietly regress g_`s2' L(1/3).g_`s2' L(1/3).g_`s1' L(1/3).g_US `fpdum' if inrange(mdate, `ws', `we')
+  5.             quietly test L1.g_`s1' L2.g_`s1' L3.g_`s1'
+  6.             local Fobs = r(F)
+  7.             quietly regress g_`s2' L(1/3).g_`s2' L(1/3).g_US `fpdum' if inrange(mdate, `ws', `we')
+  8.             quietly replace fit = .
+  9.             quietly replace res = .
+ 10.             quietly predict double fit_ if e(sample), xb
+ 11.             quietly predict double res_ if e(sample), resid
+ 12.             quietly replace fit = fit_
+ 13.             quietly replace res = res_
+ 14.             drop fit_ res_
+ 15.             forvalues b = 1/`B' {
+ 16.                 quietly replace yfake = fit + sgn`b' * res if inrange(mdate, `ws', `we')
+ 17.                 quietly regress yfake L(1/3).g_`s2' L(1/3).g_`s1' L(1/3).g_US `fpdum' if inrange(mdate, `ws', `we')
+ 18.                 quietly test L1.g_`s1' L2.g_`s1' L3.g_`s1'
+ 19.                 post reps (`WID') ("`s1'") ("`s2'") (`b') (`Fobs') (r(F))
+ 20.             }
+ 21.         }
+ 22.     }
+ 23.     display " ... wid `WID' source `s1' done  `c(current_time)'"
+ 24. }
+ ... wid 262 source AL done  23:45:07
+ ... wid 262 source AK done  23:49:42
+ ... wid 262 source AZ done  23:54:15
+ ... wid 262 source AR done  23:58:46
+ ... wid 262 source CA done  00:03:21
+ ... wid 262 source CO done  00:07:52
+ ... wid 262 source CT done  00:12:23
+ ... wid 262 source DE done  00:16:55
+ ... wid 262 source FL done  00:21:26
+ ... wid 262 source GA done  00:25:58
+ ... wid 262 source HI done  00:30:30
+ ... wid 262 source ID done  00:35:02
+ ... wid 262 source IL done  00:39:35
+ ... wid 262 source IN done  00:44:07
+ ... wid 262 source IA done  00:48:42
+ ... wid 262 source KS done  00:53:15
+ ... wid 262 source KY done  00:57:50
+ ... wid 262 source LA done  01:02:27
+ ... wid 262 source ME done  01:07:00
+ ... wid 262 source MD done  01:11:34
+ ... wid 262 source MA done  01:16:08
+ ... wid 262 source MI done  01:20:41
+ ... wid 262 source MN done  01:25:13
+ ... wid 262 source MS done  01:29:45
+ ... wid 262 source MO done  01:34:25
+ ... wid 262 source MT done  01:38:58
+ ... wid 262 source NE done  01:43:35
+ ... wid 262 source NV done  01:48:09
+ ... wid 262 source NH done  01:52:43
+ ... wid 262 source NJ done  01:57:16
+ ... wid 262 source NM done  02:01:48
+ ... wid 262 source NY done  02:06:21
+ ... wid 262 source NC done  02:10:54
+ ... wid 262 source ND done  02:15:32
+ ... wid 262 source OH done  02:20:05
+ ... wid 262 source OK done  02:24:37
+ ... wid 262 source OR done  02:29:10
+ ... wid 262 source PA done  02:33:44
+ ... wid 262 source RI done  02:38:18
+ ... wid 262 source SC done  02:42:51
+ ... wid 262 source SD done  02:47:29
+ ... wid 262 source TN done  02:52:03
+ ... wid 262 source TX done  02:56:37
+ ... wid 262 source UT done  03:01:10
+ ... wid 262 source VT done  03:05:44
+ ... wid 262 source VA done  03:10:16
+ ... wid 262 source WA done  03:14:48
+ ... wid 262 source WV done  03:19:18
+ ... wid 262 source WI done  03:23:51
+ ... wid 262 source WY done  03:28:24
+
+. postclose reps
+
+. display "=== wid `WID' saved to boot_reps_w`WID'.dta ==="
+=== wid 262 saved to boot_reps_w262.dta ===
+
+. timer off 1
+
+. display _newline "=== elapsed ==="
+
+=== elapsed ===
+
+. timer list 1
+   1:  13670.35 /        1 =   13670.3550
+
+. log close bootlog3
+      name:  bootlog3
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04d5_boot_reps_w262.log
+  log type:  text
+ closed on:  17 Sep 2026, 03:28:24
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,147 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  bm
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04d5_boot_merge.log
+  log type:  text
+ opened on:   1 Oct 2026, 08:28:30
+
+. clear
+
+. forvalues w = 1/444 {
+  2.     capture confirm file data/clean/boot_edges_w`w'.dta
+  3.     if _rc {
+  4.         display "MISSING wid `w'"
+  5.         continue
+  6.     }
+  7.     append using data/clean/boot_edges_w`w'.dta
+  8. }
+
+. count
+  1,087,800
+
+. bysort wid: gen long n = _N
+
+. quietly summarize n
+
+. display "windows present: " r(N) / 2450 "   rows per window min/max: " r(min) " / " r(max)
+windows present: 444   rows per window min/max: 2450 / 2450
+
+. drop n
+
+. gen double ratio95 = fstat / f95
+
+. label var ratio95 "F_obs / own 5% bootstrap cutoff"
+
+. gen byte p05 = (p_boot <= 0.05)
+
+. label var p05 "registered 5% bootstrap certification (correction #7, inclusive)"
+
+. save data/clean/boot_edges_all.dta, replace
+file data/clean/boot_edges_all.dta saved
+
+. export delimited using "output/boot_edges_all.csv", replace
+file output/boot_edges_all.csv saved
+
+. 
+. * certify the eight windows already harvested in Stage 7 (unchanged files) and the per-window medians
+. preserve
+
+. gen byte i05 = (p_boot <= 0.05)
+
+. gen byte i14 = (ratio95 >= 1.4)
+
+. gen byte i2  = (ratio95 >= 2)
+
+. collapse (p50) f95_med = f95 (sum) n05 = i05 n14 = i14 n2 = i2, by(wid)
+
+. list if inlist(wid, 66, 141, 246, 258, 261, 262, 364, 402), noobs
+
+  +-----------------------------------+
+  | wid    f95_med    n05   n14    n2 |
+  |-----------------------------------|
+  |  66   2.637618    372   131    20 |
+  | 141   2.623086    260    80    10 |
+  | 246    2.98905    908   421   100 |
+  | 258   2.888309   1001   552   188 |
+  | 261   2.958286    941   467   131 |
+  |-----------------------------------|
+  | 262   2.942407    960   469   135 |
+  | 364   2.679455    441   142    20 |
+  | 402   2.913754    274    51     4 |
+  +-----------------------------------+
+
+. display "Stage-7 harvest: wid 66 372 / 246 908 / 402 274 at p_boot<=0.05"
+Stage-7 harvest: wid 66 372 / 246 908 / 402 274 at p_boot<=0.05
+
+. summarize f95_med n05 n14 n2, detail
+
+                         (p 50) f95
+-------------------------------------------------------------
+      Percentiles      Smallest
+ 1%     2.605911       2.598579
+ 5%     2.633688       2.603181
+10%     2.652706       2.603995       Obs                 444
+25%     2.679772       2.604997       Sum of wgt.         444
+
+50%     2.876129                      Mean           2.855469
+                        Largest       Std. dev.      .1778835
+75%     2.997065       3.326123
+90%     3.081099        3.34809       Variance       .0316425
+95%     3.125533       3.367208       Skewness       .3350024
+99%     3.306953       3.418291       Kurtosis       2.090107
+
+                          (sum) i05
+-------------------------------------------------------------
+      Percentiles      Smallest
+ 1%          220            202
+ 5%          251            208
+10%          261            214       Obs                 444
+25%          325            216       Sum of wgt.         444
+
+50%        386.5                      Mean           535.7523
+                        Largest       Std. dev.      278.9507
+75%        865.5           1080
+90%          978           1084       Variance       77813.48
+95%         1012           1089       Skewness       .6900304
+99%         1061           1109       Kurtosis       1.820224
+
+                          (sum) i14
+-------------------------------------------------------------
+      Percentiles      Smallest
+ 1%           40             26
+ 5%           50             31
+10%           63             38       Obs                 444
+25%          103             38       Sum of wgt.         444
+
+50%        136.5                      Mean           216.7162
+                        Largest       Std. dev.      157.7229
+75%          375            558
+90%          469            563       Variance        24876.5
+95%          510            565       Skewness       .7936626
+99%          552            565       Kurtosis        2.09809
+
+                          (sum) i2
+-------------------------------------------------------------
+      Percentiles      Smallest
+ 1%            1              0
+ 5%            2              0
+10%            4              1       Obs                 444
+25%           14              1       Sum of wgt.         444
+
+50%           26                      Mean           47.12387
+                        Largest       Std. dev.      46.96375
+75%         76.5            178
+90%          127            180       Variance       2205.594
+95%          145            188       Skewness       1.174398
+99%          173            197       Kurtosis       3.236038
+
+. save data/clean/boot_windows_all.dta, replace
+file data/clean/boot_windows_all.dta saved
+
+. restore
+
+. log close bm
+      name:  bm
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04d5_boot_merge.log
+  log type:  text
+ closed on:   1 Oct 2026, 08:28:36
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

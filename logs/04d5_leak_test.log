@@ -1,0 +1,32 @@
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  leak
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04d5_leak_test.log
+  log type:  text
+ opened on:  16 Sep 2026, 16:34:19
+
+. timer clear
+
+. forvalues r = 1/4 {
+  2.     timer on `r'
+  3.     forvalues i = 1/1000 {
+  4.         tempname M
+  5.         matrix `M' = J(99, 1, .)
+  6.         forvalues b = 1/99 {
+  7.             matrix `M'[`b', 1] = `b'
+  8.         }
+  9.     }
+ 10.     timer off `r'
+ 11. }
+
+. timer list
+   1:      0.77 /        1 =       0.7670
+   2:      2.00 /        1 =       2.0040
+   3:      4.63 /        1 =       4.6320
+   4:      7.92 /        1 =       7.9190
+
+. log close leak
+      name:  leak
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04d5_leak_test.log
+  log type:  text
+ closed on:  16 Sep 2026, 16:34:34
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,144 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  grid
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_sweep_grid_T60.log
+  log type:  text
+ opened on:  19 Sep 2026, 16:51:10
+
+. display "grid row `TAG': T = `T', p = `P', footprint 2020m3-`FPEND'"
+grid row T60: T = 60, p = 3, footprint 2020m3-2021m1
+
+. use "data/clean/states_monthly.dta", clear
+
+. unab states : AL - WY
+
+. tsset mdate
+
+Time variable: mdate, 1979m4 to 2026m6
+        Delta: 1 month
+
+. 
+. * --- footprint panel ---
+. local fp_start = tm(2020m3)
+
+. local fp_end   = tm(`FPEND')
+
+. local j = 0
+
+. local fpdum
+
+. forvalues t = `fp_start'/`fp_end' {
+  2.     local ++j
+  3.     quietly gen dfp`j' = (mdate == `t')
+  4.     local fpdum `fpdum' dfp`j'
+  5. }
+
+. display "footprint months dummied: `j'"
+footprint months dummied: 11
+
+. 
+. * --- sweep panel ---
+. local maxwin = 0
+
+. quietly summarize mdate if !missing(g_US)
+
+. local gfirst = r(min)
+
+. quietly summarize mdate
+
+. local lastm = r(max)
+
+. local w1 = `gfirst' + `P'
+
+. local wN = `lastm' - `T' + 1
+
+. local nwin = `wN' - `w1' + 1
+
+. display "full sweep would be `nwin' windows"
+full sweep would be 504 windows
+
+. if `maxwin' > 0 {
+.     local wN = `w1' + `maxwin' - 1
+.     local nwin = `maxwin'
+.     display "TIMING RUN: `nwin' windows only"
+. }
+
+. 
+. capture postutil clear
+
+. postfile edges int wid str2 src str2 dst float fstat double pval ///
+>     using "data/clean/sweep_edges_`TAG'.dta", replace
+(file data/clean/sweep_edges_T60.dta not found)
+
+. postfile wins int wid int wstart int wend int Tw int Tlost int Teff ///
+>     using "data/clean/sweep_windows_`TAG'.dta", replace
+(file data/clean/sweep_windows_T60.dta not found)
+
+. 
+. timer clear 1
+
+. timer on 1
+
+. local wid = 0
+
+. forvalues ws = `w1'/`wN' {
+  2.     local ++wid
+  3.     local we = `ws' + `T' - 1
+  4.     quietly count if inrange(mdate, `ws', `we')
+  5.     local Tw = r(N)
+  6.     quietly count if inrange(mdate, `ws', `we') & inrange(mdate, `fp_start', `fp_end')
+  7.     local Tlost = r(N)
+  8.     local Teff = `Tw' - `Tlost'
+  9.     post wins (`wid') (`ws') (`we') (`Tw') (`Tlost') (`Teff')
+ 10. 
+.     foreach s1 of local states {
+ 11.         foreach s2 of local states {
+ 12.             if "`s1'" != "`s2'" {
+ 13.                 quietly regress g_`s2' L(1/`P').g_`s2' L(1/`P').g_`s1' L(1/`P').g_US ///
+>                     `fpdum' if inrange(mdate, `ws', `we')
+ 14.                 quietly testparm L(1/`P').g_`s1'
+ 15.                 post edges (`wid') ("`s1'") ("`s2'") (r(F)) (r(p))
+ 16.             }
+ 17.         }
+ 18.     }
+ 19.     if mod(`wid', 25) == 0 display " ... window `wid' of `nwin'  `c(current_time)'"
+ 20. }
+ ... window 25 of 504  16:59:06
+ ... window 50 of 504  17:07:00
+ ... window 75 of 504  17:16:11
+ ... window 100 of 504  17:26:29
+ ... window 125 of 504  17:35:58
+ ... window 150 of 504  17:45:50
+ ... window 175 of 504  17:55:25
+ ... window 200 of 504  18:03:27
+ ... window 225 of 504  18:09:30
+ ... window 250 of 504  18:17:49
+ ... window 275 of 504  18:25:54
+ ... window 300 of 504  18:33:49
+ ... window 325 of 504  18:41:47
+ ... window 350 of 504  18:49:40
+ ... window 375 of 504  18:57:28
+ ... window 400 of 504  19:05:23
+ ... window 425 of 504  19:13:31
+ ... window 450 of 504  19:21:24
+ ... window 475 of 504  19:29:17
+ ... window 500 of 504  19:37:16
+
+. timer off 1
+
+. postclose edges
+
+. postclose wins
+
+. display _newline "=== elapsed ==="
+
+=== elapsed ===
+
+. timer list 1
+   1:  10042.58 /        1 =   10042.5830
+
+. log close grid
+      name:  grid
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_sweep_grid_T60.log
+  log type:  text
+ closed on:  19 Sep 2026, 19:38:32
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

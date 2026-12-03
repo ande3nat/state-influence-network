@@ -1,0 +1,122 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04b_fig_decay.log
+  log type:  text
+ opened on:   2 Oct 2026, 07:45:39
+
+. 
+. use "data/clean/states_monthly.dta", clear
+
+. tsset mdate
+
+Time variable: mdate, 1979m4 to 2026m6
+        Delta: 1 month
+
+. 
+. * per-series |z| against the calm 2012m1-2019m12 mean and sd
+. local zlist ""
+
+. foreach v of varlist g_AL - g_US {
+  2.     quietly summarize `v' if inrange(mdate, tm(2012m1), tm(2019m12))
+  3.     gen z_`v' = abs((`v' - r(mean)) / r(sd))
+  4.     local zlist "`zlist' z_`v'"
+  5. }
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+(1 missing value generated)
+
+. 
+. egen zmax = rowmax(`zlist')
+(1 missing value generated)
+
+. egen zmed = rowmedian(`zlist')
+(1 missing value generated)
+
+. 
+. keep if inrange(mdate, tm(2019m10), tm(2022m12))
+(528 observations deleted)
+
+. list mdate zmax zmed if zmax >= 25, noobs
+
+  +-------------------------------+
+  |   mdate       zmax       zmed |
+  |-------------------------------|
+  |  2020m3   41.00866   3.641479 |
+  |  2020m4   364.4052    137.218 |
+  |  2020m5   71.84663   23.92328 |
+  |  2020m6   114.5764   23.20259 |
+  |  2020m7   85.38033   12.80662 |
+  |-------------------------------|
+  |  2020m8   51.38305   16.88472 |
+  |  2020m9   60.30669   7.106755 |
+  | 2020m10   38.98431   8.722848 |
+  +-------------------------------+
+
+. 
+. twoway (line zmax mdate, lcolor(black)) ///
+>        (line zmed mdate, lcolor(gs10)), ///
+>     yscale(log) ylabel(2 5 10 25 50 100 400, angle(0)) ///
+>     yline(25, lpattern(dash)) ///
+>     xline(`=tm(2020m3)' `=tm(2021m1)', lpattern(dot)) ///
+>     legend(order(1 "max |z|" 2 "median |z|") rows(1) position(6)) ///
+>     xtitle("") ytitle("|z| against calm-period scale") ///
+>     xsize(6.5) ysize(3)
+
+. 
+. graph export "output/fig_04b_decay_profile.pdf", replace
+file output/fig_04b_decay_profile.pdf saved as PDF format
+
+. log close
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04b_fig_decay.log
+  log type:  text
+ closed on:   2 Oct 2026, 07:45:46
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

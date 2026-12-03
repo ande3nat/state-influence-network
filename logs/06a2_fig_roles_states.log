@@ -1,0 +1,217 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/06a2_fig_roles_states.log
+  log type:  text
+ opened on:  11 Oct 2026, 10:44:10
+
+. 
+. use "data/clean/sweep_edges.dta", clear
+
+. 
+. * per-edge BH q=0.05 certified flag (same construction as 06a)
+. sort wid pval
+
+. by wid: gen j = _n
+
+. by wid: gen m = _N
+
+. gen byte under = (pval <= j*0.05/m)
+
+. gen junder = j if under
+(970,128 missing values generated)
+
+. by wid: egen jstar = max(junder)
+(56,350 missing values generated)
+
+. replace jstar = 0 if missing(jstar)
+(56,350 real changes made)
+
+. gen byte cert = (j <= jstar)
+
+. drop j m under junder jstar
+
+. 
+. * GATE 1: certified totals must print 66 -> 37, 246 -> 716, 390 -> 27
+. preserve
+
+. collapse (sum) cert, by(wid)
+
+. list wid cert if inlist(wid, 66, 246, 390), noobs
+
+  +------------+
+  | wid   cert |
+  |------------|
+  |  66     37 |
+  | 246    716 |
+  | 390     27 |
+  +------------+
+
+. restore
+
+. 
+. * ---- senders: out-degree per (window, source state); all 50 states appear as src in
+. * every window, so the collapse gives a complete panel with true zeros ----
+. preserve
+
+. collapse (sum) outdeg = cert, by(wid src)
+
+. keep if inlist(src, "CA", "OR", "KY", "OH", "TN", "MD")
+(19,536 observations deleted)
+
+. 
+. * GATE 2a: per-sender out-degrees at the GFC anchor
+. list src outdeg if wid == 246, noobs
+
+  +--------------+
+  | src   outdeg |
+  |--------------|
+  |  CA       38 |
+  |  KY       32 |
+  |  MD       25 |
+  |  OH       24 |
+  |  OR       36 |
+  |--------------|
+  |  TN       27 |
+  +--------------+
+
+. 
+. reshape wide outdeg, i(wid) j(src) string
+(j = CA KY MD OH OR TN)
+
+Data                               Long   ->   Wide
+-----------------------------------------------------------------------------
+Number of observations            2,664   ->   444         
+Number of variables                   3   ->   7           
+j variable (6 values)               src   ->   (dropped)
+xij variables:
+                                 outdeg   ->   outdegCA outdegKY ... outdegTN
+-----------------------------------------------------------------------------
+
+. tempfile snd
+
+. save `snd'
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000003.tmp saved as .dta format
+
+. restore
+
+. 
+. * ---- receivers: in-degree per (window, destination state) ----
+. collapse (sum) indeg = cert, by(wid dst)
+
+. keep if inlist(dst, "VA", "MT", "NE", "KS", "SD", "OK")
+(19,536 observations deleted)
+
+. 
+. * GATE 2b: per-receiver in-degrees at the GFC anchor
+. list dst indeg if wid == 246, noobs
+
+  +-------------+
+  | dst   indeg |
+  |-------------|
+  |  KS      31 |
+  |  MT      27 |
+  |  NE      28 |
+  |  OK      22 |
+  |  SD      29 |
+  |-------------|
+  |  VA      28 |
+  +-------------+
+
+. 
+. reshape wide indeg, i(wid) j(dst) string
+(j = KS MT NE OK SD VA)
+
+Data                               Long   ->   Wide
+-----------------------------------------------------------------------------
+Number of observations            2,664   ->   444         
+Number of variables                   3   ->   7           
+j variable (6 values)               dst   ->   (dropped)
+xij variables:
+                                  indeg   ->   indegKS indegMT ... indegVA
+-----------------------------------------------------------------------------
+
+. merge 1:1 wid using `snd', nogen
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               444  
+    -----------------------------------------
+
+. merge 1:1 wid using "data/clean/sweep_windows.dta", keepusing(wend) nogen
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               444  
+    -----------------------------------------
+
+. format wend %tm
+
+. 
+. * NBER recession shading, height from the data (shared across panels)
+. local ymax = 0
+
+. foreach v of varlist outdeg* indeg* {
+  2.     quietly summarize `v'
+  3.     local ymax = max(`ymax', r(max))
+  4. }
+
+. local ytop = ceil(`ymax'/5)*5
+
+. gen rec = 0
+
+. foreach b in "1990m7 1991m3" "2001m3 2001m11" "2007m12 2009m6" "2020m2 2020m4" {
+  2.     local s : word 1 of `b'
+  3.     local e : word 2 of `b'
+  4.     replace rec = `ytop' if inrange(wend, tm(`s'), tm(`e'))
+  5. }
+(9 real changes made)
+(9 real changes made)
+(19 real changes made)
+(3 real changes made)
+
+. 
+. * panel (a): senders -- three black and three gray patterns so six lines stay tellable
+. twoway (area rec wend, color(gs14) base(0)) ///
+>     (line outdegCA wend, lcolor(black) lpattern(solid)    lwidth(medthick)) ///
+>     (line outdegOR wend, lcolor(black) lpattern(dash)     lwidth(medthick)) ///
+>     (line outdegKY wend, lcolor(black) lpattern(dot)      lwidth(medthick)) ///
+>     (line outdegOH wend, lcolor(gs8)   lpattern(solid)    lwidth(medthick)) ///
+>     (line outdegTN wend, lcolor(gs8)   lpattern(dash)     lwidth(medthick)) ///
+>     (line outdegMD wend, lcolor(gs8)   lpattern(dot)      lwidth(medthick)), ///
+>     ylabel(0(10)`ytop', labsize(large)) xlabel(, labsize(large) format(%tmCY)) ///
+>     ytitle("certified out-edges", size(large)) xtitle("") ///
+>     title("(a) senders", size(large) position(11) ring(0)) ///
+>     legend(order(2 "CA" 3 "OR" 4 "KY" 5 "OH" 6 "TN" 7 "MD") ///
+>         position(11) ring(0) cols(3) size(large) region(lstyle(none))) ///
+>     name(ga, replace) scheme(s1mono)
+
+. 
+. * panel (b): receivers
+. twoway (area rec wend, color(gs14) base(0)) ///
+>     (line indegVA wend, lcolor(black) lpattern(solid)    lwidth(medthick)) ///
+>     (line indegMT wend, lcolor(black) lpattern(dash)     lwidth(medthick)) ///
+>     (line indegNE wend, lcolor(black) lpattern(dot)      lwidth(medthick)) ///
+>     (line indegKS wend, lcolor(gs8)   lpattern(solid)    lwidth(medthick)) ///
+>     (line indegSD wend, lcolor(gs8)   lpattern(dash)     lwidth(medthick)) ///
+>     (line indegOK wend, lcolor(gs8)   lpattern(dot)      lwidth(medthick)), ///
+>     ylabel(0(10)`ytop', labsize(large)) xlabel(, labsize(large) format(%tmCY)) ///
+>     ytitle("certified in-edges", size(large)) xtitle("window end month", size(large)) ///
+>     title("(b) receivers", size(large) position(11) ring(0)) ///
+>     legend(order(2 "VA" 3 "MT" 4 "NE" 5 "KS" 6 "SD" 7 "OK") ///
+>         position(11) ring(0) cols(3) size(large) region(lstyle(none))) ///
+>     name(gb, replace) scheme(s1mono)
+
+. 
+. graph combine ga gb, cols(1) xsize(6.5) ysize(7) imargin(small) iscale(*1.05) scheme(s1mono)
+
+. graph export "output/fig_06_roles_states.pdf", replace
+file output/fig_06_roles_states.pdf saved as PDF format
+
+. log close
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/06a2_fig_roles_states.log
+  log type:  text
+ closed on:  11 Oct 2026, 10:44:16
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

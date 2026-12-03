@@ -1,0 +1,248 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  calib
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/09_synth_calib.log
+  log type:  text
+ opened on:  19 Sep 2026, 08:36:35
+
+. 
+. use data/clean/states_monthly.dta, clear
+
+. unab states : AL - WY
+
+. tsset mdate
+
+Time variable: mdate, 1979m4 to 2026m6
+        Delta: 1 month
+
+. 
+. * --- NBER recession months (peak to trough, monthly) ---
+. gen byte nber = 0
+
+. replace nber = 1 if inrange(mdate, tm(1980m1), tm(1980m7))
+(7 real changes made)
+
+. replace nber = 1 if inrange(mdate, tm(1981m7), tm(1982m11))
+(17 real changes made)
+
+. replace nber = 1 if inrange(mdate, tm(1990m7), tm(1991m3))
+(9 real changes made)
+
+. replace nber = 1 if inrange(mdate, tm(2001m3), tm(2001m11))
+(9 real changes made)
+
+. replace nber = 1 if inrange(mdate, tm(2007m12), tm(2009m6))
+(19 real changes made)
+
+. replace nber = 1 if inrange(mdate, tm(2020m2), tm(2020m4))
+(3 real changes made)
+
+. * --- footprint (excluded from every estimate) and the loading sample (R3: 1979-2019) ---
+. gen byte fp = inrange(mdate, tm(2020m3), tm(2021m1))
+
+. gen byte cal = (year(dofm(mdate)) <= 2019)
+
+. count if nber & !fp
+  62
+
+. 
+. * --- R1 (amended 18 Sep): factor = regime mean + AR(1); estimated on g_US ex-2020 ---
+. quietly summarize g_US if !nber & !fp
+
+. local mu_c = r(mean)
+
+. quietly summarize g_US if nber & !fp
+
+. local mu_r = r(mean)
+
+. gen double f_dm = g_US - cond(nber, `mu_r', `mu_c')
+(1 missing value generated)
+
+. quietly regress f_dm L.f_dm if !fp
+
+. local rho_f = _b[L.f_dm]
+
+. quietly predict double u_f if e(sample) & !fp, resid
+
+. quietly summarize u_f if !nber
+
+. local sigma_c = r(sd)
+
+. quietly summarize u_f if nber
+
+. local kappa = r(sd) / `sigma_c'
+
+. display "mu_c = " %7.4f `mu_c' "   mu_r = " %7.4f `mu_r' "   rho_f = " %6.3f `rho_f' "   sigma_c = " %6.3f `sigma_c' "   kappa = " %6.3f `kappa'
+mu_c =  0.2645   mu_r = -0.0920   rho_f =  0.497   sigma_c =  0.114   kappa =  1.248
+
+. 
+. * --- gate reference: real var(g_US) in wid 246 vs wid 66 ---
+. local ws66  = tm(1979m8) + 66 - 1
+
+. local ws246 = tm(1979m8) + 246 - 1
+
+. quietly summarize g_US if inrange(mdate, `ws66', `ws66'+119)
+
+. local v66 = r(Var)
+
+. quietly summarize g_US if inrange(mdate, `ws246', `ws246'+119)
+
+. local v246 = r(Var)
+
+. display "real var(g_US) ratio 246/66 = " %6.3f `v246'/`v66'
+real var(g_US) ratio 246/66 =  1.868
+
+. 
+. * --- R3, R4: per-state loading, residual AR(1), innovation sd ---
+. capture postutil clear
+
+. postfile cs str2 state double lambda double rho_s double tau_s double var_g using data/synth/calib_states.dta, replace
+
+. foreach s of local states {
+  2.     quietly regress g_`s' g_US if cal & !fp
+  3.     local lam = _b[g_US]
+  4.     quietly predict double r_ if e(sample), resid
+  5.     quietly regress r_ L.r_ if cal & !fp
+  6.     local rs = _b[L.r_]
+  7.     quietly predict double v_ if e(sample), resid
+  8.     quietly summarize v_
+  9.     local ts = r(sd)
+ 10.     quietly summarize g_`s' if cal & !fp & !nber
+ 11.     post cs ("`s'") (`lam') (`rs') (`ts') (r(Var))
+ 12.     drop r_ v_
+ 13. }
+
+. postclose cs
+
+. 
+. * --- R6: beta giving 50% classical power for one pair at T = 120 ---
+. * one-pair test: F(3, 107); noncentrality lambda_nc such that power = 0.5 at the 5% critical value
+. local crit = invFtail(3, 107, 0.05)
+
+. local lo = 0
+
+. local hi = 30
+
+. forvalues i = 1/40 {
+  2.     local mid = (`lo' + `hi') / 2
+  3.     if nFtail(3, 107, `mid', `crit') < 0.5 local lo = `mid'
+  4.     else local hi = `mid'
+  5. }
+
+. local ncp = (`lo' + `hi') / 2
+
+. * beta on lag 1 of the source: ncp ~= 117 * beta^2 * var(g_src) / tau_dst^2, at median state values
+. use data/synth/calib_states.dta, clear
+
+. quietly summarize var_g, detail
+
+. local vg = r(p50)
+
+. quietly summarize tau_s, detail
+
+. local tau = r(p50)
+
+. local beta = sqrt(`ncp' * `tau'^2 / (117 * `vg'))
+
+. display "ncp (50% power) = " %6.3f `ncp' "   median var(g) = " %8.5f `vg' "   median tau = " %8.5f `tau' "   beta = " %6.4f `beta'
+ncp (50% power) =  5.974   median var(g) =  0.03337   median tau =  0.15964   beta = 0.1975
+
+. list, noobs sep(0)
+
+  +--------------------------------------------------------+
+  | state      lambda        rho_s       tau_s       var_g |
+  |--------------------------------------------------------|
+  |    AL   1.7763097    .35442428   .28533128    .0992035 |
+  |    AK   .20556057    .45378308   .12605566   .02012443 |
+  |    AZ    1.192202    .59281109   .17414677   .05462871 |
+  |    AR    .4664958    .17817429   .08117554   .00825929 |
+  |    CA   .84148831    .30027455   .10914988   .01534741 |
+  |    CO   .82994374    .49374548   .13548467   .02708756 |
+  |    CT   .84120758    .40673007   .14033985    .0340709 |
+  |    DE   .99778285    .56211746   .21171416   .04332558 |
+  |    FL    .7531389    .31399857   .11584055   .01573768 |
+  |    GA   .53279238   -.00946082   .11925918    .0176274 |
+  |    HI   .52104069   -.00609624    .2607673   .06267624 |
+  |    ID   1.1648919    .50699459   .22587439   .05160099 |
+  |    IL   .96735732    .52163419   .14449457   .03497867 |
+  |    IN    1.495848    .44160098   .24288697   .06766949 |
+  |    IA   .82123175    .44601276   .15608568    .0244862 |
+  |    KS    .6774528    .43556172   .12988788   .01670886 |
+  |    KY    .9987432    .50512663   .14759617   .02453437 |
+  |    LA   .60902726     .4053105    .4383417   .26022566 |
+  |    ME   1.0268488    .50015502   .18164171   .03795054 |
+  |    MD   .64812214    .37151677   .12200234   .01684497 |
+  |    MA   1.2602826    .55535411   .20314995   .06298963 |
+  |    MI   2.0010729    .43699626   .34609155   .13445613 |
+  |    MN   .76882141    .35854858    .1375896   .02223696 |
+  |    MS   .68333104    .11892898   .18093632   .03950278 |
+  |    MO   .97916562    .50811683   .16671094   .03983219 |
+  |    MT   1.0259088    .35525083   .22853877   .05737962 |
+  |    NE   .55044135     .3264735   .11980917   .01619753 |
+  |    NV   2.2588892     .3434879   .34106062   .13698768 |
+  |    NH   .81177193    .51472666   .15819783   .03756326 |
+  |    NJ   .69594609    .51325274   .10725276   .02055111 |
+  |    NM   .72733804    .39320479   .14076023   .02674117 |
+  |    NY   .81406302    .43308242   .13319482   .02544796 |
+  |    NC   .82155183    .09294004   .12465709   .01635604 |
+  |    ND   .58036205    .58111294   .15863635   .03402366 |
+  |    OH   1.1307922    .51165703   .14579722   .02892872 |
+  |    OK   .86659829    .59065068   .16063894   .03305272 |
+  |    OR   1.0641255     .4917982   .18137013   .03193656 |
+  |    PA   1.0816421    .19327131   .15232042   .02755584 |
+  |    RI   1.4821424    .55211965   .24745691   .10169462 |
+  |    SC   1.0756818    .54431674   .16764414   .04569188 |
+  |    SD   1.1716694    .42385864   .26902625   .07612556 |
+  |    TN   1.1802008    .36621251   .17024192   .03245376 |
+  |    TX   .55629179    .49545688   .11845371    .0195652 |
+  |    UT   .96080611    .34101242   .16414781   .03093922 |
+  |    VT   .76992245    .45918744   .15337601   .02734621 |
+  |    VA     .770424    .36380283   .11993044   .01880675 |
+  |    WA    1.335402    .31694082   .20204539   .05119595 |
+  |    WV   3.3829306    .59423918   .53862952   .34508152 |
+  |    WI   1.1443719    .33718735   .16925253   .03368119 |
+  |    WY   .95869156    .57186068   .26899349   .09673586 |
+  +--------------------------------------------------------+
+
+. 
+. * --- freeze ---
+. clear
+
+. set obs 1
+Number of observations (_N) was 0, now 1.
+
+. gen double rho_f   = `rho_f'
+
+. gen double mu_c    = `mu_c'
+
+. gen double mu_r    = `mu_r'
+
+. gen double sigma_c = `sigma_c'
+
+. gen double kappa   = `kappa'
+
+. gen double v_ratio_real = `v246' / `v66'
+
+. gen double ncp     = `ncp'
+
+. gen double beta    = `beta'
+
+. * amendment #3 (19 Sep): computed beta gave ~0.3 power and 1-6% BH recovery; planted strength set to 0.50
+. gen double beta_pc = 1.00
+
+. list
+
+     +---------------------------------------------------------------------------------------------------------+
+     |     rho_f        mu_c         mu_r     sigma_c       kappa   v_rati~l         ncp        beta   beta_pc |
+     |---------------------------------------------------------------------------------------------------------|
+  1. | .49744725   .26449776   -.09196574   .11416423   1.2480906    1.86821   5.9742011   .19748041         1 |
+     +---------------------------------------------------------------------------------------------------------+
+
+. save data/synth/calib_factor.dta, replace
+file data/synth/calib_factor.dta saved
+
+. log close calib
+      name:  calib
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/09_synth_calib.log
+  log type:  text
+ closed on:  19 Sep 2026, 08:36:36
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

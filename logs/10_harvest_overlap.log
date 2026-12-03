@@ -1,0 +1,343 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  ho
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_harvest_overlap.log
+  log type:  text
+ opened on:  30 Sep 2026, 15:26:42
+
+. 
+. capture program drop counts
+
+. program define counts
+  1.     args infile outname
+  2.     use wid pval using `infile', clear
+  3.     bysort wid (pval): gen long i = _n
+  4.     bysort wid: gen long m = _N
+  5.     gen byte ok = (pval <= 0.05 * i / m)
+  6.     gen long ibh = cond(ok, i, 0)
+  7.     gen byte n05 = (pval < 0.05)
+  8.     collapse (sum) n05 (max) nbh = ibh, by(wid)
+  9.     rename n05 `outname'05
+ 10.     rename nbh `outname'bh
+ 11. end
+
+. 
+. counts data/clean/sweep_edges.dta L
+
+. tempfile locked
+
+. save `locked'
+file C:\Users\ander\AppData\Local\Temp\ST_9804_000001.tmp saved as .dta format
+
+. counts data/clean/sweep_edges_ov.dta O
+
+. merge 1:1 wid using `locked', nogenerate
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               444  
+    -----------------------------------------
+
+. merge 1:1 wid using data/clean/sweep_windows.dta, nogenerate keepusing(wend)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               444  
+    -----------------------------------------
+
+. tsset wid
+
+Time variable: wid, 1 to 444
+        Delta: 1 unit
+
+. * effects for the step from window j to j+1
+. gen exit05  = O05 - L05
+
+. gen entry05 = F.L05 - O05
+(1 missing value generated)
+
+. gen exitbh  = Obh - Lbh
+
+. gen entrybh = F.Lbh - Obh
+(1 missing value generated)
+
+. gen dn05    = F.L05 - L05
+(1 missing value generated)
+
+. gen dnbh    = F.Lbh - Lbh
+(1 missing value generated)
+
+. gen int mentry = wend + 1
+
+. format mentry %tm
+
+. drop if missing(entry05)
+(1 observation deleted)
+
+. assert abs(exit05 + entry05 - dn05) < 1e-6
+
+. assert abs(exitbh + entrybh - dnbh) < 1e-6
+
+. display "check: exit + entry = delta N in every step (both tiers)"
+check: exit + entry = delta N in every step (both tiers)
+
+. keep wid wend mentry L05 O05 Lbh Obh exit05 entry05 exitbh entrybh
+
+. save data/clean/entry_exit.dta, replace
+file data/clean/entry_exit.dta saved
+
+. 
+. * --- summaries ---
+. gen byte nber = inrange(mentry, tm(1990m7), tm(1991m3)) | inrange(mentry, tm(2001m3), tm(2001m11)) | ///
+>                 inrange(mentry, tm(2007m12), tm(2009m6)) | inrange(mentry, tm(2020m2), tm(2020m4))
+
+. display _newline "=== entry effect by regime of the entering month ==="
+
+=== entry effect by regime of the entering month ===
+
+. tabstat entry05 entrybh exit05 exitbh, by(nber) statistics(mean sd p50 min max n) format(%8.2f)
+
+Summary statistics: Mean, SD, p50, Min, Max, N
+Group variable: nber 
+
+    nber |   entry05   entrybh    exit05    exitbh
+---------+----------------------------------------
+       0 |      2.63      1.75     -5.74     -5.03
+         |     10.62     11.00     20.16     21.97
+         |      1.00      0.00     -2.00      0.00
+         |    -35.00    -62.00   -151.00   -202.00
+         |     58.00     85.00     38.00     35.00
+         |    403.00    403.00    403.00    403.00
+---------+----------------------------------------
+       1 |     19.45     16.82     -5.08     -2.08
+         |     30.05     40.35     14.63     16.40
+         |     10.00      0.50     -3.50      0.00
+         |    -22.00    -15.00    -49.00    -67.00
+         |    121.00    208.00     30.00     45.00
+         |     40.00     40.00     40.00     40.00
+---------+----------------------------------------
+   Total |      4.15      3.12     -5.68     -4.76
+         |     14.34     16.50     19.72     21.53
+         |      2.00      0.00     -2.00      0.00
+         |    -35.00    -62.00   -151.00   -202.00
+         |    121.00    208.00     38.00     45.00
+         |    443.00    443.00    443.00    443.00
+--------------------------------------------------
+
+. display _newline "=== entry effects in the 18 months around each NBER peak (entering month = mentry) ==="
+
+=== entry effects in the 18 months around each NBER peak (entering month = mentry) ===
+
+. foreach pk in 1990m7 2001m3 2007m12 2020m2 {
+  2.     display _newline "peak `pk'"
+  3.     list mentry entry05 entrybh exit05 exitbh if inrange(mentry, tm(`pk') - 6, tm(`pk') + 12), noobs sep(0)
+  4. }
+
+peak 1990m7
+
+  +-----------------------------------------------+
+  |  mentry   entry05   entrybh   exit05   exitbh |
+  |-----------------------------------------------|
+  |  1990m1         5         4       16       10 |
+  |  1990m2        -6       -10      -11      -13 |
+  |  1990m3         5        18      -66     -101 |
+  |  1990m4        12         4     -132     -175 |
+  |  1990m5         1         1      -13      -18 |
+  |  1990m6         5         3       16       24 |
+  |  1990m7        36        31       30       45 |
+  |  1990m8        -1        -1      -24      -35 |
+  |  1990m9        -9        -3      -49      -67 |
+  | 1990m10        25        13      -23      -33 |
+  | 1990m11        -3       -14       -3       14 |
+  | 1990m12         1         4       16        4 |
+  |  1991m1       -22       -15       -6      -14 |
+  |  1991m2         5         0      -15      -17 |
+  |  1991m3         0        -1       13       -1 |
+  |  1991m4        10        26        5       19 |
+  |  1991m5         1        14        0       11 |
+  |  1991m6         7        24        2        5 |
+  |  1991m7        18        -2       11      -28 |
+  +-----------------------------------------------+
+
+peak 2001m3
+
+  +-----------------------------------------------+
+  |  mentry   entry05   entrybh   exit05   exitbh |
+  |-----------------------------------------------|
+  |  2000m9        -5         0      -12       -3 |
+  | 2000m10        -1        12      -24       -7 |
+  | 2000m11        -1         2      -22      -12 |
+  | 2000m12         4         0      -17       -2 |
+  |  2001m1        -2         0       -6       -1 |
+  |  2001m2        18         0       -9        0 |
+  |  2001m3         7         0       -5        0 |
+  |  2001m4        20         0      -20        0 |
+  |  2001m5         3         1      -17        0 |
+  |  2001m6         1         0      -10        0 |
+  |  2001m7        10         0       -4        0 |
+  |  2001m8         5         0      -12       -1 |
+  |  2001m9        14         0        3        0 |
+  | 2001m10        30         0      -12        0 |
+  | 2001m11       -12         0        3        0 |
+  | 2001m12        -5         0        7        0 |
+  |  2002m1         5         0       -8        0 |
+  |  2002m2        13         0        0        0 |
+  |  2002m3         6         0       -3        0 |
+  +-----------------------------------------------+
+
+peak 2007m12
+
+  +-----------------------------------------------+
+  |  mentry   entry05   entrybh   exit05   exitbh |
+  |-----------------------------------------------|
+  |  2007m6         0         0       -1       -2 |
+  |  2007m7        -7         1        1        1 |
+  |  2007m8         8         0        2       -1 |
+  |  2007m9        -4        -3        8        3 |
+  | 2007m10       -12         1       11       -2 |
+  | 2007m11        -8         1        3       -1 |
+  | 2007m12        -2         1        1       -1 |
+  |  2008m1        12        12       11        5 |
+  |  2008m2       -10         0       -2        5 |
+  |  2008m3         6         9        4        6 |
+  |  2008m4        28        -5        7        0 |
+  |  2008m5        59        13       -9       -4 |
+  |  2008m6        15         6        2       -4 |
+  |  2008m7        17        -4       17       17 |
+  |  2008m8        14         3      -13       -6 |
+  |  2008m9        10        14        3        3 |
+  | 2008m10        49        26      -10        7 |
+  | 2008m11        59        66        0       -7 |
+  | 2008m12        59        41       11        1 |
+  +-----------------------------------------------+
+
+peak 2020m2
+
+  +-----------------------------------------------+
+  |  mentry   entry05   entrybh   exit05   exitbh |
+  |-----------------------------------------------|
+  |  2019m8        -3         0        8        3 |
+  |  2019m9         3         7       15       16 |
+  | 2019m10         6         1        7       -5 |
+  | 2019m11       -13        -2       -2       -3 |
+  | 2019m12        -2        -2      -27      -18 |
+  |  2020m1         2        -9      -16        8 |
+  |  2020m2        25        17       -2        4 |
+  |  2020m3         0         0      -29        0 |
+  |  2020m4         0         0      -31       -1 |
+  |  2020m5         0         0      -53      -24 |
+  |  2020m6         0         0       10        0 |
+  |  2020m7         0         0      -14        0 |
+  |  2020m8         0         0      -11        0 |
+  |  2020m9         0         0        0        0 |
+  | 2020m10         0         0       17        0 |
+  | 2020m11         0         0        9        0 |
+  | 2020m12         0         0       -4        0 |
+  |  2021m1         0         0       13       -1 |
+  |  2021m2        58         3      -12        1 |
+  +-----------------------------------------------+
+
+. display _newline "=== ten largest naive entry effects ==="
+
+=== ten largest naive entry effects ===
+
+. gsort -entry05
+
+. list mentry entry05 entrybh L05 in 1/10, noobs
+
+  +------------------------------------+
+  |  mentry   entry05   entrybh    L05 |
+  |------------------------------------|
+  |  2009m5       121       208    882 |
+  |  2009m4        90        78    801 |
+  |  2009m6        71       105   1000 |
+  | 2008m11        59        66    628 |
+  |  2008m5        59        13    474 |
+  |------------------------------------|
+  | 2008m12        59        41    687 |
+  |  2021m2        58         3    353 |
+  |  2010m4        55        85   1096 |
+  |  2009m1        53        69    757 |
+  | 2008m10        49        26    589 |
+  +------------------------------------+
+
+. display _newline "=== ten largest certified entry effects ==="
+
+=== ten largest certified entry effects ===
+
+. gsort -entrybh
+
+. list mentry entrybh entry05 Lbh in 1/10, noobs
+
+  +-----------------------------------+
+  |  mentry   entrybh   entry05   Lbh |
+  |-----------------------------------|
+  |  2009m5       208       121   381 |
+  |  2009m6       105        71   588 |
+  |  2010m4        85        55   692 |
+  |  2009m4        78        90   314 |
+  |  2009m1        69        53   226 |
+  |-----------------------------------|
+  | 2008m11        66        59   125 |
+  |  2009m8        49         5   676 |
+  |  2012m1        47        22   704 |
+  | 2013m10        43         9   746 |
+  | 2008m12        41        59   184 |
+  +-----------------------------------+
+
+. display _newline "=== ten most negative naive exit effects ==="
+
+=== ten most negative naive exit effects ===
+
+. gsort exit05
+
+. list mentry exit05 exitbh in 1/10, noobs
+
+  +---------------------------+
+  |  mentry   exit05   exitbh |
+  |---------------------------|
+  |  2019m1     -151     -202 |
+  |  2019m2     -141     -159 |
+  |  1990m4     -132     -175 |
+  |  2019m3     -116      -81 |
+  | 2018m12      -99     -144 |
+  |---------------------------|
+  |  1993m4      -89      -74 |
+  |  1993m9      -80      -38 |
+  |  1993m3      -77      -69 |
+  |  1993m5      -75      -39 |
+  | 2018m11      -72      -68 |
+  +---------------------------+
+
+. sort wid
+
+. * --- figure ---
+. quietly summarize entry05
+
+. local top = r(max)
+
+. quietly summarize exit05
+
+. local bot = r(min)
+
+. gen shade = cond(nber, `top', 0)
+
+. gen shade2 = cond(nber, `bot', 0)
+
+. twoway (area shade mentry, color(gs13)) (area shade2 mentry, color(gs13)) ///
+>        (line entry05 mentry, lcolor(navy) lwidth(medthick)) (line exit05 mentry, lcolor(maroon) lwidth(medthick)) ///
+>        , legend(order(3 "entry effect (naive count)" 4 "exit effect (naive count)") size(medium) cols(1) ring(0) position(11)) ///
+>        xtitle("month entering the window", size(medlarge)) ytitle("change in naive edge count", size(medlarge)) ///
+>        xlabel(360(60)780, format(%tmCY) labsize(medium)) ylabel(, labsize(medium)) yline(0, lcolor(gs8)) ///
+>        title("Exact entry and exit effects, T = 120, NBER months shaded", size(medlarge)) graphregion(color(white))
+
+. graph export output/fig_entry_exit.pdf, replace
+file output/fig_entry_exit.pdf saved as PDF format
+
+. log close ho
+      name:  ho
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_harvest_overlap.log
+  log type:  text
+ closed on:  30 Sep 2026, 15:26:46
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

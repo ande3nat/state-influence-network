@@ -1,0 +1,34 @@
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  harvest
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code\04d5_harvest.log
+  log type:  text
+ opened on:  16 Sep 2026, 16:24:44
+
+. 
+. * ---- wid 66 ----
+. use data/clean/boot_edges_w66.dta, clear
+file data/clean/boot_edges_w66.dta not found
+r(601);
+
+end of do-file
+
+r(601);
+
+.   cd "C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network"
+C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network
+
+. 
+.   do code/04d5_harvest.do
+
+. 
+end of do-file
+
+. cd "C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network"
+C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network
+
+. do "C:\Users\ander\AppData\Local\Temp\STD8a28_000004.tmp"
+
+. * 04d5_harvest.do
+. * Harvest check for dependent wild bootstrap output, one block per window.
+. 
+. capture log close harvest

@@ -1,0 +1,52 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04f_fig_quantiles.log
+  log type:  text
+ opened on:  10 Oct 2026, 10:09:11
+
+. 
+. use "data/clean/sweep_edges.dta", clear
+
+. collapse (p50) f50 = fstat (p90) f90 = fstat (p99) f99 = fstat, by(wid)
+
+. merge 1:1 wid using "data/clean/sweep_windows.dta", keepusing(wend) nogen
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               444  
+    -----------------------------------------
+
+. format wend %tm
+
+. 
+. * GATE: GFC-era lift should read ~1.9-2.0x at all three quantiles vs calm
+. list wid f50 f90 f99 if inlist(wid, 66, 246), noobs
+
+  +--------------------------------------+
+  | wid        f50        f90        f99 |
+  |--------------------------------------|
+  |  66   1.168826    3.31895   6.908769 |
+  | 246   2.359627   5.828161   11.02619 |
+  +--------------------------------------+
+
+. 
+. twoway (line f50 wend, lcolor(black) lwidth(medthick)) ///
+>     (line f90 wend, lcolor(black) lpattern(dash) lwidth(medthick)) ///
+>     (line f99 wend, lcolor(black) lpattern(shortdash_dot) lwidth(medthick)), ///
+>     yscale(log) ylabel(0.5 1 2 5 10 20, labsize(medlarge)) ///
+>     xlabel(, labsize(medlarge) format(%tmCY)) ///
+>     ytitle("F statistic", size(medlarge)) xtitle("window end month", size(medlarge)) ///
+>     legend(order(1 "median" 2 "90th percentile" 3 "99th percentile") position(11) ring(0) size(medlarge)) ///
+>     xsize(6.5) ysize(3) scheme(s1mono)
+
+. 
+. graph export "output/fig_04f_quantiles_log.pdf", replace
+file output/fig_04f_quantiles_log.pdf saved as PDF format
+
+. log close
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04f_fig_quantiles.log
+  log type:  text
+ closed on:  10 Oct 2026, 10:09:12
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

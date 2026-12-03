@@ -1,0 +1,231 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  s10
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_synth_harvest.log
+  log type:  text
+ opened on:  20 Sep 2026, 23:30:46
+
+. 
+. capture program drop stats3
+
+. program define stats3
+  1.     bysort camera wid (pval): gen long i = _n
+  2.     bysort camera wid: gen long m = _N
+  3.     gen byte ok = (pval <= 0.05 * i / m)
+  4.     gen long ibh = cond(ok, i, 0)
+  5.     gen byte n05 = (pval < 0.05)
+  6.     gen byte n01 = (pval < 0.01)
+  7.     collapse (p50) f50 = fstat (p90) f90 = fstat (p99) f99 = fstat (sum) n05 n01 (max) nbh = ibh, by(camera wid)
+  8. end
+
+. 
+. capture postutil clear
+
+. postfile res str7 arm int R str5 camera double r50 double r90 double r99 double rn05 double rnbh long n05_66 long n05_246 long nbh_66 long nbh_246 using data/synth/synth10_results.dta, replace
+
+. foreach arm in a a5 a10 d d500 b c {
+  2.     forvalues R = 1/20 {
+  3.         capture confirm file data/synth/sedges_`arm'_`R'.dta
+  4.         if _rc continue
+  5.         quietly use data/synth/sedges_`arm'_`R'.dta, clear
+  6.         quietly stats3
+  7.         foreach cam in cl resid {
+  8.             foreach v in f50 f90 f99 n05 nbh {
+  9.                 quietly summarize `v' if camera == "`cam'" & wid == 66
+ 10.                 local `v'66 = r(mean)
+ 11.                 quietly summarize `v' if camera == "`cam'" & wid == 246
+ 12.                 local `v'246 = r(mean)
+ 13.             }
+ 14.             post res ("`arm'") (`R') ("`cam'") (`f50246'/`f5066') (`f90246'/`f9066') (`f99246'/`f9966') (`n05246'/`n0566') (cond(`nbh66' > 0, `nbh246'/`nbh66', .)) (`n0566') (`n05246') (`nbh66') (`nbh246')
+ 15.         }
+ 16.     }
+ 17. }
+
+. postclose res
+
+. use data/synth/synth10_results.dta, clear
+
+. 
+. display _newline "real classical: p50 2.02  p90 1.75  p99 1.60 ; naive ratio 2.66 ; cert ratio 19.4 ; counts 66: 409/37, 246: 1088/716"
+
+real classical: p50 2.02  p90 1.75  p99 1.60 ; naive ratio 2.66 ; cert ratio 19.4 ; counts 66: 409/37, 246: 1088/716
+
+. display "real resid    : p50 1.22  p90 1.21  p99 1.15 ; naive ratio 1.63 ; counts 66: 243/4, 246: 397/12"
+real resid    : p50 1.22  p90 1.21  p99 1.15 ; naive ratio 1.63 ; counts 66: 243/4, 246: 397/12
+
+. display "Stage-9 zero-link bands (5th-95th): cl p50 0.91-1.10, naive 0.76-1.43 ; resid p50 0.95-1.06, naive 0.78-1.21"
+Stage-9 zero-link bands (5th-95th): cl p50 0.91-1.10, naive 0.76-1.43 ; resid p50 0.95-1.06, naive 0.78-1.21
+
+. foreach arm in a a5 a10 d d500 b c {
+  2.     foreach cam in cl resid {
+  3.         display _newline "--- arm `arm', camera `cam' : 5th / 50th / 95th across panels ---"
+  4.         foreach v in r50 r90 r99 rn05 rnbh {
+  5.             quietly summarize `v' if arm == "`arm'" & camera == "`cam'", detail
+  6.             display "  `v' : " %6.3f r(p5) "  " %6.3f r(p50) "  " %6.3f r(p95) "   (n = " r(N) ")"
+  7.         }
+  8.         foreach v in n05_66 n05_246 nbh_66 nbh_246 {
+  9.             quietly summarize `v' if arm == "`arm'" & camera == "`cam'", detail
+ 10.             display "  `v' median " %7.1f r(p50) "  (" %7.1f r(p5) ", " %7.1f r(p95) ")"
+ 11.         }
+ 12.     }
+ 13. }
+
+--- arm a, camera cl : 5th / 50th / 95th across panels ---
+  r50 :  0.852   1.222   1.491   (n = 20)
+  r90 :  0.782   1.217   1.666   (n = 20)
+  r99 :  0.764   1.088   1.719   (n = 20)
+  rn05 :  0.771   1.283   1.640   (n = 20)
+  rnbh :  0.509   1.658   3.342   (n = 20)
+  n05_66 median   645.0  (  490.0,   875.0)
+  n05_246 median   795.0  (  522.5,  1031.0)
+  nbh_66 median   274.5  (  124.0,   563.5)
+  nbh_246 median   472.5  (  165.0,   727.5)
+
+--- arm a, camera resid : 5th / 50th / 95th across panels ---
+  r50 :  0.889   1.080   1.170   (n = 20)
+  r90 :  0.890   1.032   1.147   (n = 20)
+  r99 :  0.750   0.929   1.213   (n = 20)
+  rn05 :  0.774   1.125   1.366   (n = 20)
+  rnbh :  0.701   0.980   1.735   (n = 20)
+  n05_66 median   291.0  (  225.5,   355.5)
+  n05_246 median   313.5  (  257.5,   362.0)
+  nbh_66 median    43.5  (   28.5,    52.0)
+  nbh_246 median    41.5  (   31.0,    58.0)
+
+--- arm a5, camera cl : 5th / 50th / 95th across panels ---
+  r50 :  0.665   0.950   1.273   (n = 20)
+  r90 :  0.704   0.899   1.317   (n = 20)
+  r99 :  0.532   0.895   1.198   (n = 20)
+  rn05 :  0.715   0.944   1.246   (n = 20)
+  rnbh :  0.610   0.869   1.455   (n = 20)
+  n05_66 median  1066.5  (  921.5,  1392.5)
+  n05_246 median  1061.5  (  915.5,  1216.0)
+  nbh_66 median   824.0  (  635.5,  1188.5)
+  nbh_246 median   762.5  (  587.0,   974.5)
+
+--- arm a5, camera resid : 5th / 50th / 95th across panels ---
+  r50 :  0.855   1.034   1.261   (n = 20)
+  r90 :  0.843   1.009   1.289   (n = 20)
+  r99 :  0.774   0.968   1.184   (n = 20)
+  rn05 :  0.802   1.102   1.485   (n = 20)
+  rnbh :  0.498   1.011   2.507   (n = 20)
+  n05_66 median   603.5  (  402.0,   688.5)
+  n05_246 median   606.5  (  516.5,   697.0)
+  nbh_66 median   220.5  (   84.0,   320.0)
+  nbh_246 median   218.0  (  140.5,   273.5)
+
+--- arm a10, camera cl : 5th / 50th / 95th across panels ---
+  r50 :  0.421   0.669   1.166   (n = 20)
+  r90 :  0.390   0.584   1.043   (n = 20)
+  r99 :  0.332   0.557   0.897   (n = 20)
+  rn05 :  0.615   0.778   1.123   (n = 20)
+  rnbh :  0.484   0.676   1.225   (n = 20)
+  n05_66 median  1526.5  ( 1080.0,  1821.0)
+  n05_246 median  1193.0  ( 1013.5,  1411.0)
+  nbh_66 median  1395.0  (  837.0,  1762.0)
+  nbh_246 median   956.0  (  742.5,  1256.5)
+
+--- arm a10, camera resid : 5th / 50th / 95th across panels ---
+  r50 :  0.654   0.816   1.089   (n = 20)
+  r90 :  0.585   0.776   0.901   (n = 20)
+  r99 :  0.519   0.689   0.836   (n = 20)
+  rn05 :  0.663   0.827   1.039   (n = 20)
+  rnbh :  0.456   0.720   0.986   (n = 20)
+  n05_66 median  1056.5  (  900.0,  1247.5)
+  n05_246 median   915.5  (  754.5,  1027.5)
+  nbh_66 median   839.5  (  639.5,  1066.5)
+  nbh_246 median   623.5  (  412.0,   759.5)
+
+--- arm d, camera cl : 5th / 50th / 95th across panels ---
+  r50 :  1.006   1.231   1.783   (n = 20)
+  r90 :  1.013   1.361   1.865   (n = 20)
+  r99 :  0.849   1.382   2.074   (n = 20)
+  rn05 :  1.004   1.573   2.695   (n = 20)
+  rnbh :  0.936   3.525  14.347   (n = 20)
+  n05_66 median   411.5  (  276.5,   664.5)
+  n05_246 median   654.5  (  420.0,   860.5)
+  nbh_66 median    86.0  (   21.5,   286.5)
+  nbh_246 median   321.0  (   91.0,   489.5)
+
+--- arm d, camera resid : 5th / 50th / 95th across panels ---
+  r50 :  0.896   1.009   1.138   (n = 20)
+  r90 :  0.868   1.014   1.147   (n = 20)
+  r99 :  0.682   0.881   0.958   (n = 20)
+  rn05 :  0.711   1.009   1.355   (n = 20)
+  rnbh :  0.372   0.769   1.190   (n = 20)
+  n05_66 median   230.0  (  192.5,   290.0)
+  n05_246 median   239.5  (  195.0,   293.5)
+  nbh_66 median    35.5  (   28.0,    47.0)
+  nbh_246 median    27.5  (   13.5,    42.0)
+
+--- arm d500, camera cl : 5th / 50th / 95th across panels ---
+  r50 :  0.772   1.107   1.564   (n = 20)
+  r90 :  0.730   1.130   1.505   (n = 20)
+  r99 :  0.648   1.038   1.435   (n = 20)
+  rn05 :  0.680   1.199   2.177   (n = 20)
+  rnbh :  0.328   1.535   6.710   (n = 20)
+  n05_66 median   616.0  (  294.0,   945.0)
+  n05_246 median   682.0  (  478.5,   963.0)
+  nbh_66 median   223.5  (   39.0,   647.5)
+  nbh_246 median   286.5  (  115.5,   600.0)
+
+--- arm d500, camera resid : 5th / 50th / 95th across panels ---
+  r50 :  0.960   1.070   1.178   (n = 20)
+  r90 :  0.928   1.054   1.191   (n = 20)
+  r99 :  0.779   0.891   1.041   (n = 20)
+  rn05 :  0.837   1.146   1.494   (n = 20)
+  rnbh :  0.347   0.667   1.168   (n = 20)
+  n05_66 median   239.0  (  207.0,   307.5)
+  n05_246 median   275.5  (  217.0,   312.0)
+  nbh_66 median    29.0  (   21.5,    46.0)
+  nbh_246 median    22.5  (    7.5,    35.5)
+
+--- arm b, camera cl : 5th / 50th / 95th across panels ---
+  r50 :  0.833   1.083   1.335   (n = 20)
+  r90 :  0.821   1.089   1.466   (n = 20)
+  r99 :  0.809   1.066   1.399   (n = 20)
+  rn05 :  0.699   1.152   1.918   (n = 20)
+  rnbh :  0.301   1.360  58.333   (n = 19)
+  n05_66 median   439.0  (  239.5,   667.5)
+  n05_246 median   502.0  (  356.5,   711.0)
+  nbh_66 median    40.5  (    0.5,   265.0)
+  nbh_246 median    76.5  (   16.0,   343.0)
+
+--- arm b, camera resid : 5th / 50th / 95th across panels ---
+  r50 :  0.801   1.137   1.457   (n = 20)
+  r90 :  0.798   1.103   1.423   (n = 20)
+  r99 :  0.777   1.098   1.416   (n = 20)
+  rn05 :  0.630   1.245   2.008   (n = 20)
+  rnbh :  0.000   1.000  46.250   (n = 15)
+  n05_66 median   380.0  (  222.0,   565.0)
+  n05_246 median   396.0  (  301.5,   700.5)
+  nbh_66 median     4.5  (    0.0,    92.0)
+  nbh_246 median    10.0  (    0.0,   225.0)
+
+--- arm c, camera cl : 5th / 50th / 95th across panels ---
+  r50 :  0.894   1.051   1.193   (n = 20)
+  r90 :  0.930   1.041   1.155   (n = 20)
+  r99 :  0.887   0.992   1.196   (n = 20)
+  rn05 :  0.725   1.032   1.555   (n = 20)
+  rnbh :  0.000   1.500   3.000   (n = 2)
+  n05_66 median   140.0  (  101.5,   181.5)
+  n05_246 median   143.5  (   96.0,   216.5)
+  nbh_66 median     0.0  (    0.0,     1.0)
+  nbh_246 median     0.0  (    0.0,     1.5)
+
+--- arm c, camera resid : 5th / 50th / 95th across panels ---
+  r50 :  0.954   1.013   1.113   (n = 20)
+  r90 :  0.970   1.001   1.089   (n = 20)
+  r99 :  0.892   1.035   1.146   (n = 20)
+  rn05 :  0.832   1.012   1.342   (n = 20)
+  rnbh :  0.000   0.000   0.000   (n = 5)
+  n05_66 median   143.0  (  122.5,   170.0)
+  n05_246 median   144.5  (  124.0,   182.5)
+  nbh_66 median     0.0  (    0.0,     1.5)
+  nbh_246 median     0.0  (    0.0,     0.5)
+
+. log close s10
+      name:  s10
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_synth_harvest.log
+  log type:  text
+ closed on:  20 Sep 2026, 23:30:48
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

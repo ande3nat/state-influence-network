@@ -1,0 +1,187 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/1b_making_outputs.log
+  log type:  text
+ opened on:  30 Sep 2026, 21:49:35
+
+. use "data/clean/states_monthly.dta", clear
+
+. tsset mdate
+
+Time variable: mdate, 1979m4 to 2026m6
+        Delta: 1 month
+
+. 
+. capture postclose dfres
+
+. 
+. * doc of DF results.
+. // log using "output/dfuller_results.smcl", replace
+. // dfuller g_MI
+. // dfuller g_TX
+. // dfuller g_NV
+. // log close
+. // translate "output/dfuller_results.smcl" "output/dfuller_results.pdf", replace
+. 
+. 
+. 
+. 
+. * --- appendix table: dfuller on all 51 growth series --- Modified: now Augmented DF w/ 2 lags (&12 lags).
+. postfile dfres str2 state zt pval zt12 using "data/clean/dfuller_all.dta", replace
+
+. foreach v of varlist g_AL - g_US {
+  2.         quietly dfuller `v', lags(2)
+  3.         local z2 = r(Zt)
+  4.         local p2 = r(p)
+  5.         quietly dfuller `v', lags(12)
+  6.         post dfres (substr("`v'", 3, .)) (`z2') (`p2') (r(Zt))
+  7. }
+
+. postclose dfres
+
+. 
+. 
+. * format for checking pvals and min zt
+. use "data/clean/dfuller_all.dta", clear
+
+. sort zt
+
+. list, noobs sep(0)
+
+  +------------------------------------------+
+  | state          zt       pval        zt12 |
+  |------------------------------------------|
+  |    KY   -16.47498   2.26e-29   -6.740717 |
+  |    HI   -16.28841   3.36e-29   -8.007041 |
+  |    DE   -16.18718   4.21e-29    -6.60374 |
+  |    CO   -16.16118   4.46e-29   -5.891299 |
+  |    VT   -15.89367   8.48e-29   -7.137667 |
+  |    NH   -15.32242   4.05e-28   -6.825955 |
+  |    NV    -15.1815   6.19e-28   -7.502811 |
+  |    MS   -15.16797   6.45e-28   -5.798843 |
+  |    MI   -15.16004   6.61e-28   -7.271023 |
+  |    KS   -15.09269   8.15e-28   -7.437117 |
+  |    WI   -14.93494   1.35e-27   -6.412804 |
+  |    PA   -14.81544   2.00e-27   -6.815686 |
+  |    IA   -14.77026   2.33e-27   -6.577448 |
+  |    TN   -14.74755   2.51e-27   -6.132103 |
+  |    SD   -14.61697   3.94e-27    -7.11482 |
+  |    IN   -14.57266   4.60e-27   -6.757221 |
+  |    GA   -14.52919   5.37e-27   -5.614325 |
+  |    AL   -14.49685   6.02e-27   -5.884798 |
+  |    OH   -14.22501   1.63e-26   -6.553185 |
+  |    IL   -14.16839   2.02e-26   -7.056497 |
+  |    RI   -14.16625   2.04e-26   -6.643786 |
+  |    LA   -14.14487   2.21e-26   -6.550228 |
+  |    WA   -14.05267   3.16e-26   -6.380745 |
+  |    NY   -13.95737   4.59e-26   -6.776082 |
+  |    MO   -13.88874   6.02e-26   -6.460079 |
+  |    MA   -13.86659   6.58e-26   -7.093825 |
+  |    OR   -13.64606   1.62e-25   -6.266047 |
+  |    ID   -13.64513   1.63e-25   -6.199369 |
+  |    NE   -13.59485   2.00e-25   -6.357703 |
+  |    WV   -13.57286   2.20e-25   -6.851405 |
+  |    OK   -13.57049   2.22e-25   -6.880707 |
+  |    VA   -13.53606   2.57e-25   -6.668713 |
+  |    US   -13.09325   1.77e-24    -5.38546 |
+  |    SC   -12.81051   6.46e-24   -6.072705 |
+  |    CA   -12.75916   8.21e-24   -6.144703 |
+  |    MN   -12.70874   1.04e-23   -6.657392 |
+  |    NJ   -12.67064   1.25e-23   -6.713404 |
+  |    ME   -12.62294   1.56e-23   -5.889896 |
+  |    NC     -12.554   2.17e-23   -5.545008 |
+  |    FL   -12.42206   4.12e-23   -5.959441 |
+  |    ND   -12.08957   2.14e-22   -7.624538 |
+  |    CT   -11.91414   5.21e-22   -5.429805 |
+  |    AZ   -11.91145   5.28e-22   -6.064458 |
+  |    MD   -11.78021   1.04e-21   -5.597352 |
+  |    UT   -11.38434   8.36e-21   -5.069103 |
+  |    AK   -11.12058   3.47e-20    -6.35698 |
+  |    TX   -10.86215   1.44e-19   -6.052713 |
+  |    MT   -9.960514   2.38e-17   -5.719271 |
+  |    WY    -9.70323   1.06e-16   -6.785378 |
+  |    AR   -9.604234   1.88e-16   -5.286033 |
+  |    NM   -9.558438   2.46e-16   -6.345385 |
+  +------------------------------------------+
+
+. summarize zt
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+          zt |         51   -13.52901    1.760748  -16.47498  -9.558438
+
+. export delimited "output/dfuller_table.csv", replace
+file output/dfuller_table.csv saved
+
+. 
+. 
+. * removing p-val col: "MacKinnon approximate p<0.001 for all series"
+. * shape for paper
+. use "data/clean/dfuller_all.dta", clear
+
+. drop pval zt12
+
+. sort state
+
+. format zt %6.2f
+
+. gen block = ceil(_n/17)                 // which panel: rows 1-17 -> 1, 18-34 -> 2, 35-51 -> 3
+
+. bysort block (state): gen row = _n      // position within the panel: 1..17
+
+. reshape wide state zt, i(row) j(block)
+(j = 1 2 3)
+
+Data                               Long   ->   Wide
+-----------------------------------------------------------------------------
+Number of observations               51   ->   17          
+Number of variables                   4   ->   7           
+j variable (3 values)             block   ->   (dropped)
+xij variables:
+                                  state   ->   state1 state2 state3
+                                     zt   ->   zt1 zt2 zt3
+-----------------------------------------------------------------------------
+
+. export delimited "output/dfuller_table_3panel.csv", replace
+file output/dfuller_table_3panel.csv saved
+
+. 
+. 
+. 
+. * --- Table, Word Version ---
+. putdocx begin
+
+. putdocx paragraph
+
+. putdocx text ("Table A1. Augmented Dickey-Fuller tests, state coincident-index growth rates"), bold
+
+. putdocx table a1 = data(state1 zt1 state2 zt2 state3 zt3), varnames layout(autofitcontents)
+
+. putdocx paragraph
+
+. putdocx text ("Notes: Monthly growth rates (100 x log difference), balanced panel 1979m5-2026m6; each test uses N = 563 observations. Null hypothesis: unit root (random walk). Augmented Dickey-Fuller with two lagged 
+> differences, constant, no trend. Test statistics are Dickey-Fuller Z(t); the 1% critical value is -3.43. MacKinnon approximate p < 0.001 for every series.")
+
+. putdocx save "output/dfuller_tableA1.docx", replace
+successfully replaced "C:/Users/ander/OneDrive/Documents/1. Research Projects/4. E495 -- State Influence Network/output/dfuller_tableA1.docx"
+
+. 
+. 
+. 
+. * --- Table LaTeX body ---
+. file open fh using "output/dfuller_tableA1_body.tex", write replace
+
+. forvalues i = 1/17 {
+  2.     file write fh (state1[`i']) " & " %6.2f (zt1[`i']) " & "   ///
+>                   (state2[`i']) " & " %6.2f (zt2[`i']) " & "   ///
+>                   (state3[`i']) " & " %6.2f (zt3[`i']) " \\" _n
+  3. }
+
+. file close fh
+
+. log close
+      name:  <unnamed>
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/1b_making_outputs.log
+  log type:  text
+ closed on:  30 Sep 2026, 21:49:38
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

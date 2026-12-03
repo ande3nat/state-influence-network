@@ -1,0 +1,248 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  gh
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_harvest.log
+  log type:  text
+ opened on:  20 Sep 2026, 15:50:24
+
+. 
+. capture program drop rowstats
+
+. program define rowstats
+  1.     args tag
+  2.     if "`tag'" == "locked" {
+  3.         use wid src dst fstat pval using data/clean/sweep_edges.dta, clear
+  4.         tempfile w
+  5.         quietly save `w'
+  6.         use data/clean/sweep_windows.dta, clear
+  7.     }
+  8.     else {
+  9.         use wid src dst fstat pval using data/clean/sweep_edges_`tag'.dta, clear
+ 10.         tempfile w
+ 11.         quietly save `w'
+ 12.         use data/clean/sweep_windows_`tag'.dta, clear
+ 13.     }
+ 14.     tempfile ledger
+ 15.     quietly save `ledger'
+ 16.     use `w', clear
+ 17.     bysort wid (pval): gen long i = _n
+ 18.     bysort wid: gen long m = _N
+ 19.     gen byte ok = (pval <= 0.05 * i / m)
+ 20.     gen long ibh = cond(ok, i, 0)
+ 21.     bysort wid: egen long kbh = max(ibh)
+ 22.     gen byte cert = (i <= kbh)
+ 23.     gen byte n05 = (pval < 0.05)
+ 24.     gen byte n01 = (pval < 0.01)
+ 25.     * the nine Stage-3 arrows
+.     gen str4 pair = src + dst
+ 26.     gen byte nine = inlist(pair, "OHNV", "MOKS", "MDMN", "ALAR", "PAOK")
+ 27.     replace nine = 1 if inlist(pair, "MIAZ", "CTAZ", "ORNC", "TNMS")
+ 28.     gen byte nine_cert = nine & cert
+ 29.     collapse (sum) n05 n01 nbh = cert nine_cert (p50) f50 = fstat (p90) f90 = fstat (p99) f99 = fstat, by(wid)
+ 30.     merge 1:1 wid using `ledger', nogenerate keepusing(wend Teff)
+ 31.     gen str6 row = "`tag'"
+ 32. end
+
+. 
+. clear
+
+. tempfile all
+
+. local first = 1
+
+. foreach tag in locked T96 T60 p4 p6 p12 k50 k10 {
+  2.     rowstats `tag'
+  3.     if `first' {
+  4.         quietly save `all', replace
+  5.         local first = 0
+  6.     }
+  7.     else {
+  8.         append using `all'
+  9.         quietly save `all', replace
+ 10.     }
+ 11. }
+(1,776 real changes made)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               444  
+    -----------------------------------------
+(1,872 real changes made)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               468  
+    -----------------------------------------
+(2,016 real changes made)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               504  
+    -----------------------------------------
+(1,772 real changes made)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               443  
+    -----------------------------------------
+(1,764 real changes made)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               441  
+    -----------------------------------------
+(1,740 real changes made)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               435  
+    -----------------------------------------
+(1,776 real changes made)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               444  
+    -----------------------------------------
+(1,776 real changes made)
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                               444  
+    -----------------------------------------
+
+. use `all', clear
+
+. format wend %tm
+
+. order row wid wend Teff n05 nbh n01 f50 f90 f99 nine_cert
+
+. save data/clean/grid_windows.dta, replace
+(file data/clean/grid_windows.dta not found)
+file data/clean/grid_windows.dta saved
+
+. 
+. * ---------- anchors by end month ----------
+. gen str6 anchor = ""
+(3,623 missing values generated)
+
+. replace anchor = "calm"  if wend == tm(1994m12)
+(8 real changes made)
+
+. replace anchor = "GFC"   if wend == tm(2009m12)
+(8 real changes made)
+
+. replace anchor = "2010s" if wend == tm(2019m12)
+(8 real changes made)
+
+. replace anchor = "COVID" if wend == tm(2022m12)
+(8 real changes made)
+
+. display _newline "=== anchors by row (locked: calm 409/37/151, GFC 1088/716/611, 2010s 437/9, COVID 437/34/161) ==="
+
+=== anchors by row (locked: calm 409/37/151, GFC 1088/716/611, 2010s 437/9, COVID 437/34/161) ===
+
+. sort row anchor
+
+. list row anchor wid Teff n05 nbh n01 f50 f90 f99 nine_cert if anchor != "", noobs sepby(row)
+
+  +---------------------------------------------------------------------------------------------+
+  |    row   anchor   wid   Teff    n05   nbh   n01        f50        f90        f99   nine_c~t |
+  |---------------------------------------------------------------------------------------------|
+  |    T60    2010s   426     60    167     0    46   .9236859   2.449294   4.709488          0 |
+  |    T60    COVID   462     49    316    17   112   1.111767   3.166994   6.805159          0 |
+  |    T60      GFC   306     60    807   341   401   1.929384   5.174034   10.12208          2 |
+  |    T60     calm   126     60    361    13   135   1.168252   3.324768   6.824539          0 |
+  |---------------------------------------------------------------------------------------------|
+  |    T96    2010s   390     96    266     0    73   1.031018   2.812382   4.980857          0 |
+  |    T96    COVID   426     85    367    19   141   1.213286   3.256683   6.340321          0 |
+  |    T96      GFC   270     96    977   594   558    2.19583   5.563929   10.50176          3 |
+  |    T96     calm    90     96    376    45   143   1.153471   3.241309   7.078455          1 |
+  |---------------------------------------------------------------------------------------------|
+  |    k10    2010s   366    120    437     9   152   1.299725   3.406904   6.202483          9 |
+  |    k10    COVID   402    105    383    20   141   1.191241   3.311531   6.088357          0 |
+  |    k10      GFC   246    120   1088   716   611   2.359627   5.828161   11.02619          3 |
+  |    k10     calm    66    120    409    37   151   1.168826    3.31895   6.908769          1 |
+  |---------------------------------------------------------------------------------------------|
+  |    k50    2010s   366    120    437     9   152   1.299725   3.406904   6.202483          9 |
+  |    k50    COVID   402    110    428    45   179   1.223561     3.4798    7.04368          0 |
+  |    k50      GFC   246    120   1088   716   611   2.359627   5.828161   11.02619          3 |
+  |    k50     calm    66    120    409    37   151   1.168826    3.31895   6.908769          1 |
+  |---------------------------------------------------------------------------------------------|
+  | locked    2010s   366    120    437     9   152   1.299725   3.406904   6.202483          9 |
+  | locked    COVID   402    109    437    34   161   1.240475   3.458086   6.875336          0 |
+  | locked      GFC   246    120   1088   716   611   2.359627   5.828161   11.02619          3 |
+  | locked     calm    66    120    409    37   151   1.168826    3.31895   6.908769          1 |
+  |---------------------------------------------------------------------------------------------|
+  |    p12    2010s   357    120    268     0    91   1.115388   1.904825   2.861833          0 |
+  |    p12    COVID   393    100    237     0    63   1.071357   1.890091   2.818196          0 |
+  |    p12      GFC   237    120    446     3   148   1.263772    2.15977   3.116674          0 |
+  |    p12     calm    57    120    267     1    73   1.118721   1.913135   2.842584          0 |
+  |---------------------------------------------------------------------------------------------|
+  |     p4    2010s   365    120    403     4   132   1.232793   2.943645   5.114747          3 |
+  |     p4    COVID   401    108    417    29   134    1.23481   2.958282   5.625331          0 |
+  |     p4      GFC   245    120    778   259   341   1.746164   4.019367   6.734439          2 |
+  |     p4     calm    65    120    345    24   135   1.178192   2.818051   5.421377          1 |
+  |---------------------------------------------------------------------------------------------|
+  |     p6    2010s   363    120    387     8   141   1.210984   2.512877   4.046086          2 |
+  |     p6    COVID   399    106    337    25   109   1.162555   2.444685   4.551954          0 |
+  |     p6      GFC   243    120    656    80   262   1.555707   3.050283   4.868042          0 |
+  |     p6     calm    63    120    329    11   100   1.121875   2.384477   4.093966          0 |
+  +---------------------------------------------------------------------------------------------+
+
+. 
+. * ---------- Table-2 statistics ----------
+. display _newline "=== per row: dividend (nbh/n05) at calm and GFC; era ratios GFC/calm; backbone median; post-2020 vs 2010s ==="
+
+=== per row: dividend (nbh/n05) at calm and GFC; era ratios GFC/calm; backbone median; post-2020 vs 2010s ===
+
+. foreach tag in locked T96 T60 p4 p6 p12 k50 k10 {
+  2.     quietly summarize n05 if row == "`tag'" & anchor == "calm"
+  3.     local n05c = r(mean)
+  4.     quietly summarize nbh if row == "`tag'" & anchor == "calm"
+  5.     local nbhc = r(mean)
+  6.     quietly summarize n05 if row == "`tag'" & anchor == "GFC"
+  7.     local n05g = r(mean)
+  8.     quietly summarize nbh if row == "`tag'" & anchor == "GFC"
+  9.     local nbhg = r(mean)
+ 10.     quietly summarize f50 if row == "`tag'" & anchor == "calm"
+ 11.     local f50c = r(mean)
+ 12.     quietly summarize f50 if row == "`tag'" & anchor == "GFC"
+ 13.     local f50g = r(mean)
+ 14.     quietly summarize n01 if row == "`tag'", detail
+ 15.     local n01med = r(p50)
+ 16.     quietly summarize n05 if row == "`tag'" & anchor == "2010s"
+ 17.     local n2010 = r(mean)
+ 18.     quietly summarize n05 if row == "`tag'" & wend >= tm(2021m1), detail
+ 19.     local npost = r(p50)
+ 20.     quietly summarize nine_cert if row == "`tag'" & anchor == "2010s"
+ 21.     local nine = r(mean)
+ 22.     display "`tag'" _col(9) "dividend calm " %5.3f `nbhc'/`n05c' "  GFC " %5.3f `nbhg'/`n05g' ///
+>         "  | lift naive " %5.2f `n05g'/`n05c' "  cert " %6.1f cond(`nbhc' > 0, `nbhg'/`nbhc', .) "  p50F " %5.2f `f50g'/`f50c' ///
+>         "  | backbone median " %5.0f `n01med' "  | 2010s " %4.0f `n2010' " post-2020 median " %4.0f `npost' "  | nine " %1.0f `nine'
+ 23. }
+locked  dividend calm 0.090  GFC 0.658  | lift naive  2.66  cert   19.4  p50F  2.02  | backbone median   163  | 2010s  437 post-2020 median  428  | nine 9
+T96     dividend calm 0.120  GFC 0.608  | lift naive  2.60  cert   13.2  p50F  1.90  | backbone median   151  | 2010s  266 post-2020 median  401  | nine 0
+T60     dividend calm 0.036  GFC 0.423  | lift naive  2.24  cert   26.2  p50F  1.65  | backbone median   113  | 2010s  167 post-2020 median  352  | nine 0
+p4      dividend calm 0.070  GFC 0.333  | lift naive  2.26  cert   10.8  p50F  1.48  | backbone median   143  | 2010s  403 post-2020 median  419  | nine 3
+p6      dividend calm 0.033  GFC 0.122  | lift naive  1.99  cert    7.3  p50F  1.39  | backbone median   113  | 2010s  387 post-2020 median  338  | nine 2
+p12     dividend calm 0.004  GFC 0.007  | lift naive  1.67  cert    3.0  p50F  1.13  | backbone median    83  | 2010s  268 post-2020 median  236  | nine 0
+k50     dividend calm 0.090  GFC 0.658  | lift naive  2.66  cert   19.4  p50F  2.02  | backbone median   167  | 2010s  437 post-2020 median  431  | nine 9
+k10     dividend calm 0.090  GFC 0.658  | lift naive  2.66  cert   19.4  p50F  2.02  | backbone median   160  | 2010s  437 post-2020 median  381  | nine 9
+
+. display _newline "pass rules: dividend within x2 of locked; lift naive > 1.5, cert > 5; backbone median >= 100 (4x chance); post-2020 inside the row's calm range; nine reported only"
+
+pass rules: dividend within x2 of locked; lift naive > 1.5, cert > 5; backbone median >= 100 (4x chance); post-2020 inside the row's calm range; nine reported only
+
+. log close gh
+      name:  gh
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10_harvest.log
+  log type:  text
+ closed on:  20 Sep 2026, 15:50:31
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

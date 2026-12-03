@@ -1,0 +1,128 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  fc
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10a_fig_fcrit.log
+  log type:  text
+ opened on:  14 Oct 2026, 21:32:34
+
+. 
+. local WIDS 66 141 364 246 258 261 262 402
+
+. 
+. clear
+
+. tempfile all
+
+. save `all', emptyok
+(dataset contains 0 observations)
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000001.tmp saved as .dta format
+
+. foreach w of local WIDS {
+  2.     use wid src dst f95 f99 using data/clean/boot_pairs_w`w'.dta, clear
+  3.     append using `all'
+  4.     save `all', replace
+  5. }
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000001.tmp saved as .dta format
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000001.tmp saved as .dta format
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000001.tmp saved as .dta format
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000001.tmp saved as .dta format
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000001.tmp saved as .dta format
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000001.tmp saved as .dta format
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000001.tmp saved as .dta format
+file C:\Users\ander\AppData\Local\Temp\ST_a244_000001.tmp saved as .dta format
+
+. use `all', clear
+
+. 
+. * window labels by end month, ordered calm -> GFC -> COVID
+. gen order = .
+(19,600 missing values generated)
+
+. replace order = 1 if wid == 66
+(2,450 real changes made)
+
+. replace order = 2 if wid == 141
+(2,450 real changes made)
+
+. replace order = 3 if wid == 364
+(2,450 real changes made)
+
+. replace order = 4 if wid == 246
+(2,450 real changes made)
+
+. replace order = 5 if wid == 258
+(2,450 real changes made)
+
+. replace order = 6 if wid == 261
+(2,450 real changes made)
+
+. replace order = 7 if wid == 262
+(2,450 real changes made)
+
+. replace order = 8 if wid == 402
+(2,450 real changes made)
+
+. label define wlab 1 "1994m12" 2 "2001m3" 3 "2019m10" 4 "2009m12" ///
+>     5 "2010m12" 6 "2011m3" 7 "2011m4" 8 "2022m12"
+
+. label values order wlab
+
+. 
+. * GATES: per-window medians (banked: f95 calm 2.62-2.68, crisis 2.89-2.99;
+. * f99 calm 3.64-3.79, GFC 4.06-4.15; classical crits 2.70 / 3.97 at df 107)
+. display "classical 5% crit, df 107: " %6.3f invFtail(3, 107, 0.05)
+classical 5% crit, df 107:  2.689
+
+. display "classical 1% crit, df 107: " %6.3f invFtail(3, 107, 0.01)
+classical 1% crit, df 107:  3.970
+
+. table order, statistic(median f95) statistic(median f99) nformat(%6.3f)
+
+----------------------------------------
+          |  (p 95) fboot   (p 99) fboot
+----------+-----------------------------
+order     |                             
+  1994m12 |         2.592          3.640
+  2001m3  |         2.600          3.685
+  2019m10 |         2.679          3.787
+  2009m12 |         2.956          4.151
+  2010m12 |         2.945          4.153
+  2011m3  |         2.928          4.108
+  2011m4  |         2.914          4.065
+  2022m12 |         2.878          4.007
+  Total   |         2.794          3.936
+----------------------------------------
+
+. 
+. local c05 = invFtail(3, 107, 0.05)
+
+. local c01 = invFtail(3, 107, 0.01)
+
+. 
+. graph box f95, over(order, label(labsize(medium))) ///
+>     yline(`c05', lcolor(crimson) lwidth(medthick)) ///
+>     ytitle("pair-level bootstrap 5% critical value", size(medlarge)) ///
+>     ylabel(, labsize(medium)) note("") ///
+>     graphregion(color(white))
+(note:  named style crimson not found in class color, default attributes used)
+
+. graph export output/fig_10_f95.pdf, replace
+file output/fig_10_f95.pdf saved as PDF format
+
+. 
+. graph box f99, over(order, label(labsize(medium))) ///
+>     yline(`c01', lcolor(crimson) lwidth(medthick)) ///
+>     ytitle("pair-level bootstrap 1% critical value", size(medlarge)) ///
+>     ylabel(, labsize(medium)) note("") ///
+>     graphregion(color(white))
+(note:  named style crimson not found in class color, default attributes used)
+
+. graph export output/fig_10_f99.pdf, replace
+file output/fig_10_f99.pdf saved as PDF format
+
+. 
+. log close fc
+      name:  fc
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/10a_fig_fcrit.log
+  log type:  text
+ closed on:  14 Oct 2026, 21:32:37
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,200 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  bracket
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04d5_bracket.log
+  log type:  text
+ opened on:  17 Sep 2026, 22:29:24
+
+. 
+. local WIDS  66 141 364 246 258 261 262 402
+
+. local WIDSC 66,141,364,246,258,261,262,402
+
+. local Q = 0.05
+
+. 
+. * --- program: from a file with (wid, p) produce one row per wid: n05 nbh n01 tested ---
+. capture program drop counts3
+
+. program define counts3
+  1.     args p name
+  2.     drop if missing(`p')
+  3.     bysort wid (`p'): gen long i = _n
+  4.     bysort wid: gen long m = _N
+  5.     gen byte ok = (`p' <= 0.05 * i / m)
+  6.     gen long ibh = cond(ok, i, 0)
+  7.     gen byte lt05 = (`p' <  0.05)
+  8.     gen byte le05 = (`p' <= 0.05)
+  9.     gen byte lt01 = (`p' <  0.01)
+ 10.     gen byte le01 = (`p' <= 0.01)
+ 11.     collapse (sum) lt05 le05 lt01 le01 (max) nbh = ibh (count) tested = i, by(wid)
+ 12.     rename (lt05 le05 lt01 le01 nbh tested) (lt05_`name' le05_`name' lt01_`name' le01_`name' nbh_`name' tested_`name')
+ 13. end
+
+. 
+. * --- four sweep cameras ---
+. local file_classical sweep_edges
+
+. local file_hc1       sweep_edges_robust
+
+. local file_hc3       sweep_edges_hc3
+
+. local file_resid     sweep_edges_resid
+
+. foreach name in classical hc1 hc3 resid {
+  2.     use wid pval using data/clean/`file_`name''.dta, clear
+  3.     keep if inlist(wid, `WIDSC')
+  4.     counts3 pval `name'
+  5.     tempfile t`name'
+  6.     save `t`name''
+  7. }
+(1,068,200 observations deleted)
+(0 observations deleted)
+file C:\Users\ander\AppData\Local\Temp\ST_b00_000001.tmp saved as .dta format
+(1,068,200 observations deleted)
+(0 observations deleted)
+file C:\Users\ander\AppData\Local\Temp\ST_b00_000002.tmp saved as .dta format
+(1,068,200 observations deleted)
+(845 observations deleted)
+file C:\Users\ander\AppData\Local\Temp\ST_b00_000003.tmp saved as .dta format
+(1,068,200 observations deleted)
+(0 observations deleted)
+file C:\Users\ander\AppData\Local\Temp\ST_b00_000004.tmp saved as .dta format
+
+. 
+. * --- bootstrap camera (B=999) ---
+. clear
+
+. foreach w of local WIDS {
+  2.     append using data/clean/boot_pairs_w`w'.dta, keep(wid p_boot)
+  3. }
+
+. counts3 p_boot boot
+(0 observations deleted)
+
+. 
+. * --- assemble ---
+. foreach name in classical hc1 hc3 resid {
+  2.     merge 1:1 wid using `t`name'', nogenerate
+  3. }
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                                 8  
+    -----------------------------------------
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                                 8  
+    -----------------------------------------
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                                 8  
+    -----------------------------------------
+
+    Result                      Number of obs
+    -----------------------------------------
+    Not matched                             0
+    Matched                                 8  
+    -----------------------------------------
+
+. gen str5 era = "calm"
+
+. replace era = "GFC"   if inlist(wid, 246, 258, 261, 262)
+(4 real changes made)
+
+. replace era = "COVID" if wid == 402
+(1 real change made)
+
+. sort era wid
+
+. 
+. display _newline "=== NAIVE 5%: sweep cameras p<0.05; bootstrap p_boot<=0.05 (#7) ==="
+
+=== NAIVE 5%: sweep cameras p<0.05; bootstrap p_boot<=0.05 (#7) ===
+
+. list wid era lt05_classical lt05_hc1 lt05_hc3 lt05_resid le05_boot, noobs sep(0)
+
+  +--------------------------------------------------------------------+
+  | wid     era   lt05_c~l   lt05_hc1   lt05_hc3   lt05_r~d   le05_b~t |
+  |--------------------------------------------------------------------|
+  | 402   COVID        437        330        149        187        251 |
+  | 246     GFC       1088       1176        937        397        935 |
+  | 258     GFC       1117       1202        952        419        958 |
+  | 261     GFC       1109       1206        950        415        955 |
+  | 262     GFC       1115       1190        948        409        969 |
+  |  66    calm        409        482        359        243        379 |
+  | 141    calm        288        361        258        199        252 |
+  | 364    calm        481        540        406        318        434 |
+  +--------------------------------------------------------------------+
+
+. display _newline "=== CERTIFIED: BH q=0.05 within window, each camera ==="
+
+=== CERTIFIED: BH q=0.05 within window, each camera ===
+
+. list wid era nbh_classical nbh_hc1 nbh_hc3 nbh_resid nbh_boot, noobs sep(0)
+
+  +------------------------------------------------------------------+
+  | wid     era   nbh_cl~l   nbh_hc1   nbh_hc3   nbh_re~d   nbh_boot |
+  |------------------------------------------------------------------|
+  | 402   COVID         34         6         0          0          0 |
+  | 246     GFC        716       824       482         12        356 |
+  | 258     GFC        759       867       523          7        415 |
+  | 261     GFC        746       854       525         12        497 |
+  | 262     GFC        729       840       514         15        420 |
+  |  66    calm         37        97        35          4          0 |
+  | 141    calm          0        35         3          0          0 |
+  | 364    calm         34        93        19          0          0 |
+  +------------------------------------------------------------------+
+
+. display _newline "=== BACKBONE 1%: sweep cameras p<0.01; bootstrap p_boot<=0.01 ==="
+
+=== BACKBONE 1%: sweep cameras p<0.01; bootstrap p_boot<=0.01 ===
+
+. list wid era lt01_classical lt01_hc1 lt01_hc3 lt01_resid le01_boot, noobs sep(0)
+
+  +--------------------------------------------------------------------+
+  | wid     era   lt01_c~l   lt01_hc1   lt01_hc3   lt01_r~d   le01_b~t |
+  |--------------------------------------------------------------------|
+  | 402   COVID        161        112         47         40         51 |
+  | 246     GFC        611        676        488        137        400 |
+  | 258     GFC        634        712        509        163        436 |
+  | 261     GFC        631        694        511        160        468 |
+  | 262     GFC        634        689        505        169        438 |
+  |  66    calm        151        195        133         80        117 |
+  | 141    calm         95        139         83         58         69 |
+  | 364    calm        179        223        154        108        124 |
+  +--------------------------------------------------------------------+
+
+. display _newline "=== tested (denominators; HC3 partial at wid 402) ==="
+
+=== tested (denominators; HC3 partial at wid 402) ===
+
+. list wid tested_*, noobs sep(0)
+
+  +------------------------------------------------------------+
+  | wid   tested~t   tested~l   tested~1   tested~3   tested~d |
+  |------------------------------------------------------------|
+  | 402       2450       2450       2450       1605       2450 |
+  | 246       2450       2450       2450       2450       2450 |
+  | 258       2450       2450       2450       2450       2450 |
+  | 261       2450       2450       2450       2450       2450 |
+  | 262       2450       2450       2450       2450       2450 |
+  |  66       2450       2450       2450       2450       2450 |
+  | 141       2450       2450       2450       2450       2450 |
+  | 364       2450       2450       2450       2450       2450 |
+  +------------------------------------------------------------+
+
+. 
+. save data/clean/bracket_8windows.dta, replace
+file data/clean/bracket_8windows.dta saved
+
+. log close bracket
+      name:  bracket
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/04d5_bracket.log
+  log type:  text
+ closed on:  17 Sep 2026, 22:29:24
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

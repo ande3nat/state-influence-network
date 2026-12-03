@@ -1,0 +1,77 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  pr
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/02_pc1_reconcile.log
+  log type:  text
+ opened on:  30 Sep 2026, 15:44:04
+
+. use data/clean/states_monthly.dta, clear
+
+. unab states : AL - WY
+
+. local g50
+
+. foreach s of local states {
+  2.     local g50 `g50' g_`s'
+  3. }
+
+. gen byte fp = inrange(mdate, tm(2020m3), tm(2021m1))
+
+. gen byte y2020 = (year(dofm(mdate)) == 2020)
+
+. foreach basis in "correlation" "covariance" {
+  2.     foreach vars in "50 states" "51 series" {
+  3.         local vl = cond("`vars'" == "50 states", "`g50'", "`g50' g_US")
+  4.         foreach samp in "all" "ex-footprint" "ex-2020" "1979-2019" {
+  5.             local cond = cond("`samp'" == "all", "1", cond("`samp'" == "ex-footprint", "!fp", cond("`samp'" == "ex-2020", "!y2020", "year(dofm(mdate)) <= 2019")))
+  6.             local opt = cond("`basis'" == "covariance", "covariance", "")
+  7.             quietly pca `vl' if `cond' & !missing(g_US), `opt'
+  8.             matrix Ev = e(Ev)
+  9.             display "`basis'  `vars'  `samp'  : PC1 share = " %5.1f 100 * Ev[1,1] / e(trace) "%   (obs " e(N) ")"
+ 10.         }
+ 11.     }
+ 12. }
+correlation  50 states  all  : PC1 share =  86.5%   (obs 566)
+correlation  50 states  ex-footprint  : PC1 share =  57.6%   (obs 555)
+correlation  50 states  ex-2020  : PC1 share =  57.6%   (obs 554)
+correlation  50 states  1979-2019  : PC1 share =  58.1%   (obs 488)
+correlation  51 series  all  : PC1 share =  86.7%   (obs 566)
+correlation  51 series  ex-footprint  : PC1 share =  57.9%   (obs 555)
+correlation  51 series  ex-2020  : PC1 share =  57.9%   (obs 554)
+correlation  51 series  1979-2019  : PC1 share =  58.4%   (obs 488)
+covariance  50 states  all  : PC1 share =  92.1%   (obs 566)
+covariance  50 states  ex-footprint  : PC1 share =  57.6%   (obs 555)
+covariance  50 states  ex-2020  : PC1 share =  57.5%   (obs 554)
+covariance  50 states  1979-2019  : PC1 share =  58.8%   (obs 488)
+covariance  51 series  all  : PC1 share =  92.1%   (obs 566)
+covariance  51 series  ex-footprint  : PC1 share =  57.7%   (obs 555)
+covariance  51 series  ex-2020  : PC1 share =  57.6%   (obs 554)
+covariance  51 series  1979-2019  : PC1 share =  58.9%   (obs 488)
+
+. * --- narrower 2020 exclusions, correlation basis, 50 states ---
+. quietly pca `g50' if mdate != tm(2020m4) & !missing(g_US)
+
+. matrix Ev = e(Ev)
+
+. display "correlation  50 states  ex 2020m4 only : PC1 share = " %5.1f 100 * Ev[1,1] / e(trace) "%   (obs " e(N) ")"
+correlation  50 states  ex 2020m4 only : PC1 share =  56.7%   (obs 565)
+
+. quietly pca `g50' if !inrange(mdate, tm(2020m3), tm(2020m6)) & !missing(g_US)
+
+. matrix Ev = e(Ev)
+
+. display "correlation  50 states  ex 2020m3-m6   : PC1 share = " %5.1f 100 * Ev[1,1] / e(trace) "%   (obs " e(N) ")"
+correlation  50 states  ex 2020m3-m6   : PC1 share =  61.5%   (obs 562)
+
+. quietly pca `g50' if !inrange(mdate, tm(2020m3), tm(2020m5)) & !missing(g_US)
+
+. matrix Ev = e(Ev)
+
+. display "correlation  50 states  ex 2020m3-m5   : PC1 share = " %5.1f 100 * Ev[1,1] / e(trace) "%   (obs " e(N) ")"
+correlation  50 states  ex 2020m3-m5   : PC1 share =  63.8%   (obs 563)
+
+. log close pr
+      name:  pr
+       log:  C:\Users\ander\OneDrive\Documents\1. Research Projects\4. E495 -- State Influence Network\code/02_pc1_reconcile.log
+  log type:  text
+ closed on:  30 Sep 2026, 15:44:06
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
